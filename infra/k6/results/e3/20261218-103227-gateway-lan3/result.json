@@ -1,0 +1,199 @@
+{
+  "experiment": "e3",
+  "vus": 5,
+  "downAtSecond": 3,
+  "upAfterSeconds": 30,
+  "deposits": [
+    {
+      "listingId": "035c8d91-8bd4-47ee-80ef-1b4cb2e40886",
+      "depositStatus": 201,
+      "depositCode": null,
+      "depositMs": 36.6,
+      "depositId": "66189e80-e414-4770-ba16-d0f998ba466a",
+      "webhookStatus": 200,
+      "webhookMs": 14.56
+    },
+    {
+      "listingId": "8ede6679-a8e4-427f-b68b-bda180a723bf",
+      "depositStatus": 201,
+      "depositCode": null,
+      "depositMs": 27.25,
+      "depositId": "e41f678c-048b-49d1-a424-a656a9c1d382",
+      "webhookStatus": 200,
+      "webhookMs": 13.71
+    },
+    {
+      "listingId": "35b1c40d-d33c-49c9-a625-b3d2a0e2d192",
+      "depositStatus": 201,
+      "depositCode": null,
+      "depositMs": 30.11,
+      "depositId": "0726ed20-5296-44f0-a1b6-341099bf7b6d",
+      "webhookStatus": 200,
+      "webhookMs": 12.4
+    },
+    {
+      "listingId": "c0000000-0000-4000-8000-000000000002",
+      "depositStatus": 201,
+      "depositCode": null,
+      "depositMs": 32.52,
+      "depositId": "40555baa-4eb3-4136-8f56-ddd9d7ec2118",
+      "webhookStatus": 200,
+      "webhookMs": 13.75
+    },
+    {
+      "listingId": "c0000000-0000-4000-8000-000000000004",
+      "depositStatus": 201,
+      "depositCode": null,
+      "depositMs": 37.26,
+      "depositId": "3cbe7353-39cc-4479-9b75-8f79b33c56ec",
+      "webhookStatus": 200,
+      "webhookMs": 13.7
+    }
+  ],
+  "depositsWhileRabbitDown": {
+    "byStatus": {
+      "201 OK": 5
+    },
+    "webhookByStatus": {
+      "200": 5
+    },
+    "paymentOrders": [
+      {
+        "status": "PAID",
+        "n": 5
+      }
+    ],
+    "rentalDeposits": [
+      {
+        "status": "PENDING_PAYMENT",
+        "n": 5
+      }
+    ]
+  },
+  "outbox": {
+    "atStart": {
+      "identity": 0,
+      "listing": 0,
+      "rental": 0,
+      "payment": 0
+    },
+    "afterDeposits": {
+      "identity": 0,
+      "listing": 0,
+      "rental": 5,
+      "payment": 0
+    },
+    "beforeRabbitStart": {
+      "identity": 0,
+      "listing": 0,
+      "rental": 6,
+      "payment": 5
+    }
+  },
+  "convergence": {
+    "outboxEmptySeconds": 13,
+    "allPaidSeconds": 11.4,
+    "finalDeposits": [
+      {
+        "status": "PAID",
+        "n": 5
+      }
+    ],
+    "timeline": [
+      {
+        "t": 1.2,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 2.9,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 4.6,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 6.3,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 8,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 9.7,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 11.4,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 3,
+          "payment": 0
+        },
+        "paid": 5
+      },
+      {
+        "t": 13,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 0,
+          "payment": 0
+        },
+        "paid": 5
+      }
+    ]
+  },
+  "processedEvents": {
+    "rental": {
+      "published": 5,
+      "processed": 5,
+      "distinct": 5,
+      "missing": 0
+    },
+    "notification": {
+      "published": 5,
+      "processed": 5,
+      "distinct": 5,
+      "missing": 0
+    }
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "takenAt": "2026-12-18T10:32:29.545Z",
+  "activeDepositConflicts": [],
+  "depositsByStatus": [
+    {
+      "status": "CANCELLED",
+      "n": 1276
+    },
+    {
+      "status": "EXPIRED",
+      "n": 22
+    },
+    {
+      "status": "PAID",
+      "n": 15
+    },
+    {
+      "status": "PENDING_PAYMENT",
+      "n": 3
+    },
+    {
+      "status": "REFUNDED",
+      "n": 2
+    },
+    {
+      "status": "REFUND_REQUESTED",
+      "n": 1
+    },
+    {
+      "status": "RELEASED",
+      "n": 7
+    },
+    {
+      "status": "WITHDRAWN",
+      "n": 3
+    }
+  ],
+  "listingsByStatus": [
+    {
+      "status": "AVAILABLE",
+      "n": 32
+    },
+    {
+      "status": "DEPOSITED",
+      "n": 16
+    },
+    {
+      "status": "HELD",
+      "n": 3
+    },
+    {
+      "status": "HIDDEN",
+      "n": 1
+    },
+    {
+      "status": "RENTED",
+      "n": 8
+    }
+  ],
+  "outboxPending": {
+    "identity": 0,
+    "listing": 0,
+    "rental": 0,
+    "payment": 0
+  },
+  "wallet": {
+    "balanceVnd": "25287000",
+    "byType": {
+      "DEPOSIT_IN": {
+        "n": 28,
+        "total": "22036000"
+      },
+      "LATE_PAYMENT_IN": {
+        "n": 4,
+        "total": "7050000"
+      },
+      "REFUND_OUT": {
+        "n": 2,
+        "total": "246400"
+      },
+      "WITHDRAW_OUT": {
+        "n": 4,
+        "total": "3552600"
+      }
+    },
+    "expectedVnd": "25287000",
+    "consistent": true
+  },
+  "processedEvents": {
+    "listing": 0,
+    "rental": 56,
+    "payment": 0,
+    "notification": 1452
+  },
+  "notifications": 1461
+}
