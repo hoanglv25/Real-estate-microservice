@@ -1,0 +1,90 @@
+{
+  "experiment": "e2",
+  "script": "infra/k6/e2-listing-down.js",
+  "target": "gateway",
+  "vus": 10,
+  "listingId": "20ae499a-927c-4a68-9e8f-7531c6c98617",
+  "label": "lan3",
+  "trial": false,
+  "settleSeconds": 5,
+  "startedAt": "2026-12-18T10:05:51.341Z",
+  "git": {
+    "commit": "560ea69ec81a80753a08f1b3d15a97ab0e8e758a",
+    "branch": "feature/postman-openapi-e2",
+    "dirty": false
+  },
+  "machine": {
+    "platform": "win32 10.0.26300",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+    "cpus": 16,
+    "memoryGb": 15.7,
+    "docker": "29.4.0"
+  },
+  "k6": {
+    "image": "grafana/k6:1.8.2",
+    "version": "k6 v1.8.2 (commit/682f083071, go1.26.4, linux/amd64)",
+    "exitCode": 0
+  },
+  "config": {
+    "re-api-gateway": {
+      "GATEWAY_PROXY_TIMEOUT_MS": "10000",
+      "RATE_LIMIT_IP": "100",
+      "RATE_LIMIT_TTL_SECONDS": "60",
+      "RATE_LIMIT_USER": "300"
+    },
+    "re-identity": {
+      "HTTP_TIMEOUT_MS": "3000",
+      "JWT_ACCESS_TTL_SECONDS": "900",
+      "JWT_REFRESH_TTL_SECONDS": "604800",
+      "OTP_RESEND_COOLDOWN_SECONDS": "60",
+      "OTP_TTL_SECONDS": "300"
+    },
+    "re-listing": {
+      "HTTP_TIMEOUT_MS": "3000",
+      "LISTING_HOLD_RELEASE_GRACE_SECONDS": "300",
+      "LISTING_HOLD_RELEASE_INTERVAL_MS": "60000"
+    },
+    "re-rental": {
+      "AUTO_RELEASE_INTERVAL_MS": "10000",
+      "AUTO_RELEASE_SECONDS": "259200",
+      "DEADLINE_INTERVAL_MS": "10000",
+      "DEPOSIT_LOCK_TTL_MS": "10000",
+      "HOLD_EXPIRY_INTERVAL_MS": "5000",
+      "HOLD_TTL_SECONDS": "600",
+      "HTTP_MAX_RETRIES": "2",
+      "HTTP_TIMEOUT_MS": "3000",
+      "LISTING_CALL_TIMEOUT_MS": "2000",
+      "PAYMENT_CALL_TIMEOUT_MS": "3000",
+      "REFUND_WINDOW_SECONDS": "172800",
+      "RELEASE_REMINDER_SECONDS": "86400",
+      "SAGA_RECONCILE_INTERVAL_MS": "15000",
+      "SAGA_STUCK_AFTER_SECONDS": "30"
+    },
+    "re-payment": {
+      "HTTP_TIMEOUT_MS": "3000",
+      "PAYOS_TIMEOUT_MS": "2500"
+    },
+    "re-notification": {}
+  },
+  "fault": {
+    "container": "re-listing",
+    "ready": "/E2: /",
+    "downAt": 15,
+    "upAt": 40,
+    "events": [
+      {
+        "action": "stop",
+        "container": "re-listing",
+        "at": "2026-12-18T10:06:12.634Z",
+        "ok": true
+      },
+      {
+        "action": "start",
+        "container": "re-listing",
+        "at": "2026-12-18T10:06:37.526Z",
+        "ok": true
+      }
+    ]
+  },
+  "finishedAt": "2026-12-18T10:07:08.481Z"
+}
