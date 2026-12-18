@@ -1,0 +1,1674 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Mọi phụ thuộc ổn"
+          },
+          "503": {
+            "description": "Có phụ thuộc chết (checks.<tên> = \"down\")"
+          }
+        },
+        "summary": "Trạng thái service và các phụ thuộc đang bật",
+        "tags": ["health"]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "HealthController_check[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Mọi phụ thuộc ổn"
+          },
+          "503": {
+            "description": "Có phụ thuộc chết (checks.<tên> = \"down\")"
+          }
+        },
+        "summary": "Trạng thái service và các phụ thuộc đang bật",
+        "tags": ["health"]
+      }
+    },
+    "/api/v1/payments/payos/webhook": {
+      "post": {
+        "operationId": "PayosWebhookController_receive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Đã nhận và lưu webhook"
+          }
+        },
+        "summary": "Webhook payOS (không token, kiểm chữ ký)",
+        "tags": ["payments"]
+      }
+    },
+    "/api/v1/payments/transactions/mine": {
+      "get": {
+        "operationId": "TransactionsController_mine",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WalletTransactionDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 1 — Giao dịch ví liên quan tới tôi (người thuê hoặc chủ trọ)",
+        "tags": ["payments"]
+      }
+    },
+    "/api/v1/withdrawals": {
+      "post": {
+        "operationId": "WithdrawalsController_create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Khóa duy nhất cho mỗi thao tác (ví dụ UUID); gửi lại cùng khóa để thử lại an toàn",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWithdrawalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WithdrawalDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: không phải chủ trọ của đơn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RENTAL_DEPOSIT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYMENT_WITHDRAWAL_NOT_ELIGIBLE (details.missing), PAYMENT_PAYOUT_ALREADY_OPEN, PAYMENT_BANK_ACCOUNT_MISSING",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UPSTREAM_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 2 — Tạo lệnh rút (số tiền do payment tính, BR-15)",
+        "tags": ["withdrawals"]
+      }
+    },
+    "/api/v1/withdrawals/mine": {
+      "get": {
+        "operationId": "WithdrawalsController_mine",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WithdrawalDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 3 — Lệnh rút của tôi",
+        "tags": ["withdrawals"]
+      }
+    },
+    "/api/v1/withdrawals/{id}/confirm-received": {
+      "post": {
+        "operationId": "WithdrawalsController_confirmReceived",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WithdrawalDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYMENT_PAYOUT_NOT_FOUND (không có hoặc không thuộc người gọi)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYMENT_PAYOUT_INVALID_STATUS: lệnh chưa hoàn tất",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chủ trọ xác nhận đã nhận tiền của lệnh rút đã hoàn tất (gọi lại vẫn 200) [cần xác nhận]",
+        "tags": ["withdrawals"]
+      }
+    },
+    "/api/v1/payments/refunds/mine": {
+      "get": {
+        "operationId": "RefundsController_mine",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RefundDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Yêu cầu hoàn tiền của tôi (kèm link xem bill) [cần xác nhận]",
+        "tags": ["payments"]
+      }
+    },
+    "/api/v1/payments/refunds/{id}/confirm-received": {
+      "post": {
+        "operationId": "RefundsController_confirmReceived",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RefundDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYMENT_PAYOUT_NOT_FOUND (không có hoặc không thuộc người gọi)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYMENT_PAYOUT_INVALID_STATUS: yêu cầu chưa hoàn tất",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Người thuê xác nhận đã nhận tiền hoàn đã hoàn tất (gọi lại vẫn 200) [cần xác nhận]",
+        "tags": ["payments"]
+      }
+    },
+    "/api/v1/admin/withdrawals": {
+      "get": {
+        "operationId": "PayoutsAdminController_listWithdrawals",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["PENDING", "COMPLETED", "FAILED"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WithdrawalDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 4 — Lệnh rút (lọc status)",
+        "tags": ["admin-payouts"]
+      }
+    },
+    "/api/v1/admin/withdrawals/{id}": {
+      "get": {
+        "operationId": "PayoutsAdminController_withdrawalDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WithdrawalDetailDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYMENT_PAYOUT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 13 — Chi tiết lệnh rút kèm số tài khoản đầy đủ (lấy từ identity lúc xem)",
+        "tags": ["admin-payouts"]
+      }
+    },
+    "/api/v1/admin/withdrawals/{id}/complete": {
+      "post": {
+        "operationId": "PayoutsAdminController_completeWithdrawal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Khóa duy nhất cho mỗi thao tác (ví dụ UUID); gửi lại cùng khóa để thử lại an toàn",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["receipt"],
+                "properties": {
+                  "receipt": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Ảnh JPEG/PNG hoặc PDF chứng từ chuyển khoản (BR-17)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WithdrawalDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYMENT_PAYOUT_INVALID_STATUS, PAYMENT_RECEIPT_ALREADY_USED, PAYMENT_WALLET_INSUFFICIENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 6 — Hoàn tất lệnh rút kèm chứng từ: WITHDRAW_OUT",
+        "tags": ["admin-payouts"]
+      }
+    },
+    "/api/v1/admin/withdrawals/{id}/fail": {
+      "post": {
+        "operationId": "PayoutsAdminController_failWithdrawal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WithdrawalDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 7 — Lệnh rút thất bại (ví không đổi)",
+        "tags": ["admin-payouts"]
+      }
+    },
+    "/api/v1/admin/refund-requests": {
+      "get": {
+        "operationId": "PayoutsAdminController_listRefunds",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["PENDING_ADMIN", "COMPLETED", "REJECTED", "FAILED"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RefundDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 5 — Yêu cầu hoàn (lọc status)",
+        "tags": ["admin-payouts"]
+      }
+    },
+    "/api/v1/admin/refund-requests/{id}": {
+      "get": {
+        "operationId": "PayoutsAdminController_refundDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RefundDetailDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYMENT_PAYOUT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 14 — Chi tiết yêu cầu hoàn kèm số tài khoản của người thuê (null: chưa khai)",
+        "tags": ["admin-payouts"]
+      }
+    },
+    "/api/v1/admin/refund-requests/{id}/complete": {
+      "post": {
+        "operationId": "PayoutsAdminController_completeRefund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Khóa duy nhất cho mỗi thao tác (ví dụ UUID); gửi lại cùng khóa để thử lại an toàn",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["receipt"],
+                "properties": {
+                  "receipt": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Ảnh JPEG/PNG hoặc PDF chứng từ chuyển khoản (BR-17)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RefundDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYMENT_PAYOUT_INVALID_STATUS, PAYMENT_RECEIPT_ALREADY_USED, PAYMENT_WALLET_INSUFFICIENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 8 — Hoàn tất yêu cầu hoàn kèm chứng từ: REFUND_OUT",
+        "tags": ["admin-payouts"]
+      }
+    },
+    "/api/v1/admin/refund-requests/{id}/reject": {
+      "post": {
+        "operationId": "PayoutsAdminController_rejectRefund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RefundDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 9 — Từ chối hoàn (đơn về PAID)",
+        "tags": ["admin-payouts"]
+      }
+    },
+    "/api/v1/admin/refund-requests/{id}/fail": {
+      "post": {
+        "operationId": "PayoutsAdminController_failRefund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RefundDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 10 — Hoàn thất bại (làm lại sau, không phát sự kiện)",
+        "tags": ["admin-payouts"]
+      }
+    },
+    "/api/v1/admin/wallet": {
+      "get": {
+        "operationId": "PayoutsAdminController_wallet",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WalletSummaryDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 11 — Số dư ví trung gian, tổng đang chờ chi",
+        "tags": ["admin-payouts"]
+      }
+    },
+    "/api/v1/admin/audit-logs": {
+      "get": {
+        "operationId": "PayoutsAdminController_auditLogs",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["WITHDRAWAL", "REFUND"]
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditLogDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Route 12 — Nhật ký thao tác quản trị",
+        "tags": ["admin-payouts"]
+      }
+    }
+  },
+  "info": {
+    "title": "payment API",
+    "description": "API công khai /api/v1 (API nội bộ /internal không nằm trong tài liệu này)",
+    "version": "0.1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "ResponseMetaDto": {
+        "type": "object",
+        "properties": {
+          "correlationId": {
+            "type": "string",
+            "example": "abc-123",
+            "description": "ID truy vết, trùng header X-Request-ID"
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-11-06T10:00:00.000Z",
+            "format": "date-time"
+          },
+          "page": {
+            "type": "number",
+            "example": 1,
+            "description": "Chỉ có ở danh sách phân trang"
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 20
+          },
+          "total": {
+            "type": "number",
+            "example": 134
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 7
+          }
+        },
+        "required": ["correlationId", "timestamp"]
+      },
+      "WalletTransactionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["DEPOSIT_IN", "LATE_PAYMENT_IN", "WITHDRAW_OUT", "REFUND_OUT"]
+          },
+          "amountVnd": {
+            "type": "integer"
+          },
+          "depositId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["id", "type", "amountVnd", "depositId", "createdAt"]
+      },
+      "BankSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "bankName": {
+            "type": "string"
+          },
+          "accountHolder": {
+            "type": "string"
+          },
+          "accountLast4": {
+            "type": "string",
+            "description": "Bốn số cuối"
+          }
+        },
+        "required": ["bankName", "accountHolder", "accountLast4"]
+      },
+      "WithdrawalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "depositId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountVnd": {
+            "type": "integer"
+          },
+          "bankSnapshot": {
+            "$ref": "#/components/schemas/BankSnapshotDto"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING", "COMPLETED", "FAILED"]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "processedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "processedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "ownerConfirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Chủ trọ xác nhận đã nhận tiền [cần xác nhận]"
+          },
+          "receiptUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Link xem ảnh chứng từ (presigned GET, hết hạn theo S3_PRESIGN_TTL_SECONDS); chỉ ở danh sách lệnh rút"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "depositId",
+          "ownerId",
+          "amountVnd",
+          "bankSnapshot",
+          "status",
+          "reason",
+          "receiptId",
+          "processedBy",
+          "processedAt",
+          "ownerConfirmedAt",
+          "createdAt"
+        ]
+      },
+      "CreateWithdrawalDto": {
+        "type": "object",
+        "properties": {
+          "depositId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["depositId"]
+      },
+      "ErrorBodyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "EXAMPLE_NAME_TAKEN",
+            "description": "Mã lỗi ổn định, client dựa vào đây để xử lý"
+          },
+          "message": {
+            "type": "string",
+            "example": "Tên đã tồn tại",
+            "description": "Thông điệp cho người đọc"
+          },
+          "details": {
+            "type": "object",
+            "description": "Dữ liệu bổ sung (lỗi từng trường, id liên quan...)"
+          }
+        },
+        "required": ["code", "message"]
+      },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBodyDto"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMetaDto"
+          }
+        },
+        "required": ["error", "meta"]
+      },
+      "RefundDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "depositId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requesterType": {
+            "type": "string",
+            "enum": ["TENANT", "SYSTEM"]
+          },
+          "amountVnd": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING_ADMIN", "COMPLETED", "REJECTED", "FAILED"]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "processedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "processedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "tenantConfirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Người thuê xác nhận đã nhận tiền [cần xác nhận]"
+          },
+          "receiptUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Link xem ảnh chứng từ (presigned GET, hết hạn theo S3_PRESIGN_TTL_SECONDS); chỉ ở danh sách"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "depositId",
+          "tenantId",
+          "requesterType",
+          "amountVnd",
+          "status",
+          "reason",
+          "receiptId",
+          "processedBy",
+          "processedAt",
+          "tenantConfirmedAt",
+          "createdAt"
+        ]
+      },
+      "BankAccountDto": {
+        "type": "object",
+        "properties": {
+          "bankName": {
+            "type": "string"
+          },
+          "accountHolder": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          }
+        },
+        "required": ["bankName", "accountHolder", "accountNumber"]
+      },
+      "WithdrawalDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "depositId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountVnd": {
+            "type": "integer"
+          },
+          "bankSnapshot": {
+            "$ref": "#/components/schemas/BankSnapshotDto"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING", "COMPLETED", "FAILED"]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "processedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "processedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "ownerConfirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Chủ trọ xác nhận đã nhận tiền [cần xác nhận]"
+          },
+          "receiptUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Link xem ảnh chứng từ (presigned GET, hết hạn theo S3_PRESIGN_TTL_SECONDS); chỉ ở danh sách lệnh rút"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bankAccount": {
+            "nullable": true,
+            "description": "null: chủ trọ chưa khai",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BankAccountDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "depositId",
+          "ownerId",
+          "amountVnd",
+          "bankSnapshot",
+          "status",
+          "reason",
+          "receiptId",
+          "processedBy",
+          "processedAt",
+          "ownerConfirmedAt",
+          "createdAt",
+          "bankAccount"
+        ]
+      },
+      "ReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": ["reason"]
+      },
+      "RefundDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "depositId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requesterType": {
+            "type": "string",
+            "enum": ["TENANT", "SYSTEM"]
+          },
+          "amountVnd": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING_ADMIN", "COMPLETED", "REJECTED", "FAILED"]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "processedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "processedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "tenantConfirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Người thuê xác nhận đã nhận tiền [cần xác nhận]"
+          },
+          "receiptUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Link xem ảnh chứng từ (presigned GET, hết hạn theo S3_PRESIGN_TTL_SECONDS); chỉ ở danh sách"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bankAccount": {
+            "nullable": true,
+            "description": "null: người thuê chưa khai (thường là tiền đến muộn → hỏi qua chat SUPPORT)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BankAccountDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "depositId",
+          "tenantId",
+          "requesterType",
+          "amountVnd",
+          "status",
+          "reason",
+          "receiptId",
+          "processedBy",
+          "processedAt",
+          "tenantConfirmedAt",
+          "createdAt",
+          "bankAccount"
+        ]
+      },
+      "WalletSummaryDto": {
+        "type": "object",
+        "properties": {
+          "balanceVnd": {
+            "type": "integer"
+          },
+          "pendingWithdrawalVnd": {
+            "type": "integer",
+            "description": "Tổng lệnh rút PENDING"
+          },
+          "pendingRefundVnd": {
+            "type": "integer",
+            "description": "Tổng yêu cầu hoàn PENDING_ADMIN, FAILED"
+          }
+        },
+        "required": ["balanceVnd", "pendingWithdrawalVnd", "pendingRefundVnd"]
+      },
+      "AuditLogDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string"
+          },
+          "targetType": {
+            "type": "string",
+            "enum": ["WITHDRAWAL", "REFUND"]
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "before": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "after": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "correlationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "actorId",
+          "action",
+          "targetType",
+          "targetId",
+          "before",
+          "after",
+          "correlationId",
+          "createdAt"
+        ]
+      }
+    }
+  }
+}

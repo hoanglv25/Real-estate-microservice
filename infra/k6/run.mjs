@@ -1,11 +1,12 @@
 // Chạy một thí nghiệm và lưu kết quả THÔ (T6.1, C41: commit vào infra/k6/results/).
 //
 //   pnpm exp:run e1 [--target gateway|rental] [--vus 50] [--listing <id>] [--label x] [--trial] [--settle 5]
+//   pnpm exp:run e2 [--vus 10] [--label x] [--trial]     # tự dừng container re-listing ở giây 15, bật lại ở giây 40
 //
 // Trình tự: ảnh chụp trước → k6 trong Docker (network realestate-net) → chờ `--settle` giây (outbox kịp gửi) →
 // ảnh chụp sau → result.json (đếm lại từ file thô) + meta.json (commit, máy, cấu hình đang chạy của container).
 // Cần: compose profile dev + apps đang chạy; biến SEED_USER_PASSWORD (mật khẩu seed, không ghi vào file nào).
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -17,7 +18,17 @@ const repo = resolve(k6Dir, '..', '..');
 
 /** Thí nghiệm đã có kịch bản. T6.2/T6.3 thêm E2, E3… vào đây. */
 const EXPERIMENTS = {
-  e1: { script: 'e1-concurrent-deposit.js', request: 'deposit', metric: 'deposit_status' },
+  e1: { script: 'e1-concurrent-deposit.js', request: 'deposit', metric: 'deposit_status', vus: 50 },
+  // E2: tắt listing giữa lúc có tải. `fault`: run.mjs dừng/bật container khi k6 in dòng `ready` (setup xong),
+  // cùng mốc giây với biến DOWN_AT/UP_AT của kịch bản để tag `phase` khớp thời điểm sự cố.
+  e2: {
+    script: 'e2-listing-down.js',
+    request: 'deposit',
+    metric: 'deposit_status',
+    readMetric: 'read_status',
+    vus: 10,
+    fault: { container: 're-listing', ready: /E2: /, downAt: 15, upAt: 40 },
+  },
 };
 const K6_IMAGE = process.env.K6_IMAGE || 'grafana/k6:1.8.2';
 const NETWORK = 'realestate-net';
@@ -40,7 +51,7 @@ function fail(msg) {
 
 function parseArgs(argv) {
   const [exp, ...rest] = argv;
-  const opts = { exp, target: 'gateway', vus: 50, settle: 5, trial: false };
+  const opts = { exp, target: 'gateway', settle: 5, trial: false };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     if (a === '--trial') opts.trial = true;
@@ -48,10 +59,10 @@ function parseArgs(argv) {
       opts[a.slice(2)] = rest[++i];
     else fail(`Tham số lạ: ${a}`);
   }
-  opts.vus = Number(opts.vus);
-  opts.settle = Number(opts.settle);
   if (!EXPERIMENTS[opts.exp])
     fail(`Thí nghiệm "${opts.exp}" chưa có. Có: ${Object.keys(EXPERIMENTS).join(', ')}`);
+  opts.vus = Number(opts.vus ?? EXPERIMENTS[opts.exp].vus);
+  opts.settle = Number(opts.settle);
   if (!['gateway', 'rental'].includes(opts.target)) fail('--target phải là gateway hoặc rental');
   if (!Number.isInteger(opts.vus) || opts.vus < 1 || opts.vus > 200)
     fail('--vus phải từ 1 đến 200');
@@ -142,18 +153,36 @@ function percentile(sorted, p) {
 }
 
 /** Đếm lại từ file thô của k6 (NDJSON): status/mã lỗi và độ trễ của request được đo. */
-export function aggregate(rawFile, { request, metric }) {
+export function aggregate(rawFile, { request, metric, readMetric }) {
   const counts = {};
   const durations = [];
+  const phases = {}; // chỉ có khi kịch bản gắn tag `phase` (E2): số đo tách trước/trong/sau sự cố
+  const phaseOf = (name) =>
+    (phases[name] ??= { byStatusAndCode: {}, reads: {}, durations: [], firstOkAt: null });
   for (const line of readFileSync(rawFile, 'utf8').split('\n')) {
     if (!line.startsWith('{')) continue;
     const p = JSON.parse(line);
     if (p.type !== 'Point') continue;
+    const tags = p.data.tags ?? {};
     if (p.metric === metric) {
-      const key = `${p.data.tags.status} ${p.data.tags.code}`;
+      const key = `${tags.status} ${tags.code}`;
       counts[key] = (counts[key] || 0) + p.data.value;
-    } else if (p.metric === 'http_req_duration' && p.data.tags?.name === request) {
+      if (tags.phase) {
+        const ph = phaseOf(tags.phase);
+        ph.byStatusAndCode[key] = (ph.byStatusAndCode[key] || 0) + p.data.value;
+      }
+    } else if (readMetric && p.metric === readMetric && tags.phase) {
+      const key = `${tags.req} ${tags.status}`;
+      const ph = phaseOf(tags.phase);
+      ph.reads[key] = (ph.reads[key] || 0) + p.data.value;
+    } else if (p.metric === 'http_req_duration' && tags.name === request) {
       durations.push(p.data.value);
+      if (tags.phase) {
+        const ph = phaseOf(tags.phase);
+        ph.durations.push(p.data.value);
+        if (tags.status === '201' && (!ph.firstOkAt || p.data.time < ph.firstOkAt))
+          ph.firstOkAt = p.data.time;
+      }
     }
   }
   durations.sort((a, b) => a - b);
@@ -162,9 +191,21 @@ export function aggregate(rawFile, { request, metric }) {
     const status = key.split(' ')[0];
     byStatus[status] = (byStatus[status] || 0) + n;
   }
+  const byPhase = {};
+  for (const [name, ph] of Object.entries(phases)) {
+    const d = ph.durations.sort((a, b) => a - b);
+    byPhase[name] = {
+      total: d.length,
+      byStatusAndCode: ph.byStatusAndCode,
+      reads: ph.reads,
+      latencyMs: { p50: percentile(d, 0.5), p95: percentile(d, 0.95), max: d.at(-1) ?? null },
+      firstOkAt: ph.firstOkAt,
+    };
+  }
   return {
     request,
     total: durations.length,
+    ...(Object.keys(byPhase).length > 0 && { byPhase }),
     byStatus,
     byStatusAndCode: counts,
     latencyMs: {
@@ -175,6 +216,42 @@ export function aggregate(rawFile, { request, metric }) {
       max: durations.at(-1) ?? null,
     },
   };
+}
+
+/**
+ * Chạy k6 trong Docker, in log trực tiếp. Có `fault` thì khi log có dòng `ready` (setup xong, bắt đầu tải) hẹn
+ * `docker stop <container>` sau `downAt` giây và `docker start` sau `upAt` giây; trả mốc thời gian thật của hai lệnh.
+ */
+function runK6(args, fault) {
+  return new Promise((resolveRun) => {
+    const child = spawn('docker', args, { env: process.env });
+    const faults = [];
+    let log = '';
+    let armed = false;
+    const docker = (action) => {
+      const res = trySh('docker', [action, fault.container]);
+      faults.push({
+        action,
+        container: fault.container,
+        at: new Date().toISOString(),
+        ok: res !== null,
+      });
+      console.log(`[run.mjs] docker ${action} ${fault.container}: ${res !== null ? 'OK' : 'LỖI'}`);
+    };
+    const onData = (chunk) => {
+      const text = chunk.toString();
+      log += text;
+      process.stdout.write(text);
+      if (fault && !armed && fault.ready.test(log)) {
+        armed = true;
+        setTimeout(() => docker('stop'), fault.downAt * 1000);
+        setTimeout(() => docker('start'), fault.upAt * 1000);
+      }
+    };
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    child.on('close', (status) => resolveRun({ status, log, faults }));
+  });
 }
 
 async function main() {
@@ -235,8 +312,7 @@ async function main() {
     JSON.stringify(takeSnapshot({ listingId }), null, 2) + '\n',
   );
 
-  const k6 = spawnSync(
-    'docker',
+  const k6 = await runK6(
     [
       'run',
       '--rm',
@@ -248,6 +324,7 @@ async function main() {
       `VUS=${opts.vus}`,
       '-e',
       `LISTING_ID=${listingId}`,
+      ...(exp.fault ? ['-e', `DOWN_AT=${exp.fault.downAt}`, '-e', `UP_AT=${exp.fault.upAt}`] : []),
       '-e',
       'SEED_USER_PASSWORD', // giá trị lấy từ môi trường của lệnh này, không nằm trên dòng lệnh
       '-v',
@@ -261,12 +338,15 @@ async function main() {
       `${inContainer}/summary.json`,
       `/k6/${exp.script}`,
     ],
-    { encoding: 'utf8', env: process.env, maxBuffer: 64 * 2 ** 20 },
+    exp.fault,
   );
-  const log = `${k6.stdout ?? ''}${k6.stderr ?? ''}`;
-  writeFileSync(join(outDir, 'k6.log'), log);
-  process.stdout.write(log);
+  writeFileSync(join(outDir, 'k6.log'), k6.log);
   meta.k6.exitCode = k6.status;
+  if (exp.fault) {
+    meta.fault = { ...exp.fault, ready: String(exp.fault.ready), events: k6.faults };
+    const up = k6.faults.find((f) => f.action === 'start')?.at;
+    if (!up) console.warn('Cảnh báo: chưa bật lại được container, kiểm tra docker ps');
+  }
   const redacted = sanitizeResults(outDir);
   if (redacted > 0)
     console.warn(`Cảnh báo: đã che ${redacted} chuỗi giống token còn sót trong kết quả`);
@@ -282,6 +362,14 @@ async function main() {
     fail(`k6 thoát mã ${k6.status}, xem ${relative(repo, join(outDir, 'k6.log'))}`);
 
   const result = aggregate(join(outDir, 'raw.json'), exp);
+  const restartedAt = meta.fault?.events.find((f) => f.action === 'start')?.at;
+  if (restartedAt && result.byPhase?.after?.firstOkAt) {
+    // Thời gian hồi phục: từ lúc lệnh bật container trả về tới request đặt cọc 201 đầu tiên sau đó
+    result.recoverySeconds = +(
+      (Date.parse(result.byPhase.after.firstOkAt) - Date.parse(restartedAt)) /
+      1000
+    ).toFixed(2);
+  }
   writeFileSync(join(outDir, 'result.json'), JSON.stringify(result, null, 2) + '\n');
   console.log('\nKết quả (đếm từ raw.json):');
   console.log(
@@ -290,6 +378,8 @@ async function main() {
         byStatus: result.byStatus,
         byStatusAndCode: result.byStatusAndCode,
         latencyMs: result.latencyMs,
+        byPhase: result.byPhase,
+        recoverySeconds: result.recoverySeconds,
       },
       null,
       2,
