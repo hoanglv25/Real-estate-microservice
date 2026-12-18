@@ -2,7 +2,7 @@
 
 | File                                 | Nội dung                                                                                                   |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `RealEstate.postman_collection.json` | 47 request qua API Gateway, 7 thư mục theo luồng demo. Mỗi request có test (status + `error.code`)         |
+| `RealEstate.postman_collection.json` | 48 request qua API Gateway, 7 thư mục theo luồng demo. Mỗi request có test (status + `error.code`)         |
 | `local.postman_environment.json`     | `base_url` và email tài khoản seed. **Mật khẩu để trống**: điền trong Postman hoặc truyền bằng `--env-var` |
 
 ## Chuẩn bị
@@ -17,7 +17,14 @@ pnpm --filter @realestate/identity seed:users
 pnpm --filter @realestate/listing seed:listings
 ```
 
-Nếu admin của máy bạn dùng email khác, sửa `admin_email` trong environment.
+Nếu admin của máy bạn dùng email khác, sửa `admin_email` trong environment (hoặc `--env-var admin_email=...`).
+Listing chặn đăng tin khi hồ sơ chủ trọ chưa có số điện thoại; bước "Chủ trọ 1 có số điện thoại" trong `00 Chuẩn bị`
+tự điền `0912345678` khi hồ sơ `landlord_email` còn trống (có số rồi thì bỏ qua).
+
+> [!WARNING]
+> Collection có đặt cọc, nên payment **tạo và hủy link payOS** bằng `PAYOS_*` của container payment.
+> **Không chạy khi `.env` chứa khóa payOS production**: mỗi lần chạy tạo link thật trên tài khoản payOS.
+> Trỏ payment vào payOS giả `infra/k6/payos-fake.mjs` trước (mục "payOS giả" trong `infra/k6/README.md`).
 
 ## Chạy
 
@@ -51,3 +58,9 @@ Không commit file kết quả `--reporter-json-export` vì trong đó có mật
 
 18/12/2026, máy thử Linux, mã nguồn `develop@a736cbf`, payOS thay bằng máy chủ giả (`PAYOS_BASE_URL`), không có R2:
 47/47 request, 47/47 assertion đạt, chạy hai lần liên tiếp trên cùng database đều xanh; thời gian phản hồi trung bình 15 ms.
+
+18/12/2026, Windows 11 + Docker Desktop, mã nguồn `feature/postman-openapi-e2@560ea69`, payment trỏ vào payOS giả
+(`infra/k6/payos-fake.mjs`), dữ liệu seed có sẵn trên máy: 48 request, 45/47 assertion đạt (thêm bước điền số điện thoại
+được bỏ qua vì hồ sơ đã có số). 2 assertion trượt đều do mật khẩu của `landlord2@seed.realestate.local` trên máy này khác
+mật khẩu seed: "Đăng nhập chủ trọ 2" và "Chủ trọ 2 sửa tin của chủ trọ 1" (nhận `401` thay vì `403`). `tenant2_email`
+được thay bằng `k6-tenant-002@seed.realestate.local` qua `--env-var` vì cùng lý do. Thời gian phản hồi trung bình 14 ms.
