@@ -1,0 +1,37 @@
+time="2026-12-18T10:18:20Z" level=info msg="E1: 50 người thuê, tin 20ae499a-927c-4a68-9e8f-7531c6c98617, đích gateway" source=console
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:deposit}
+    ✓ 'max>=0' max=130.54ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 50      51.238789/s
+    checks_succeeded...: 100.00% 50 out of 50
+    checks_failed......: 0.00%   0 out of 50
+
+    ✓ có phản hồi
+
+    CUSTOM
+    deposit_status.................: 50     51.238789/s
+
+    HTTP
+    http_req_duration..............: min=13.7ms  med=41.14ms p(90)=105.18ms p(95)=116.16ms max=130.54ms avg=48.04ms count=100
+      { expected_response:true }...: min=13.7ms  med=15.89ms p(90)=18.27ms  p(95)=22.96ms  max=130.54ms avg=18.54ms count=51 
+      { name:deposit }.............: min=54.75ms med=71.92ms p(90)=116.25ms p(95)=120.55ms max=130.54ms avg=79.78ms count=50 
+    http_req_failed................: 49.00% 49 out of 100
+    http_reqs......................: 100    102.477577/s
+
+    EXECUTION
+    iteration_duration.............: min=55.91ms med=72.77ms p(90)=118.57ms p(95)=122.34ms max=131.38ms avg=81.38ms count=50 
+    iterations.....................: 50     51.238789/s
+
+    NETWORK
+    data_received..................: 91 kB  93 kB/s
+    data_sent......................: 55 kB  56 kB/s
+
+
+

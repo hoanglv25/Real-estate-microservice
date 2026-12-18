@@ -1,0 +1,20 @@
+{
+  "request": "deposit",
+  "total": 50,
+  "byStatus": {
+    "201": 1,
+    "409": 49
+  },
+  "byStatusAndCode": {
+    "409 RENTAL_DEPOSIT_IN_PROGRESS": 44,
+    "201 OK": 1,
+    "409 LISTING_NOT_AVAILABLE": 5
+  },
+  "latencyMs": {
+    "min": 9.101375,
+    "p50": 80,
+    "p90": 172.78,
+    "p95": 177.12,
+    "max": 183.093307
+  }
+}
