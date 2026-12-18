@@ -1,0 +1,48 @@
+time="2026-12-18T10:03:20Z" level=info msg="E2: 10 người thuê, 70s, listing tắt ở giây 15, bật ở giây 40" source=console
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:deposit}
+    ✓ 'max>=0' max=6.31s
+
+    http_req_duration{name:deposits-mine}
+    ✓ 'max>=0' max=3s
+
+    http_req_duration{name:notifications}
+    ✓ 'max>=0' max=25.63ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 443     6.230147/s
+    checks_succeeded...: 100.00% 443 out of 443
+    checks_failed......: 0.00%   0 out of 443
+
+    ✓ có phản hồi
+
+    CUSTOM
+    deposit_status.................: 443    6.230147/s
+    read_status....................: 1295   18.212281/s
+
+    HTTP
+    http_req_duration..............: min=3.92ms med=15.2ms  p(90)=33.52ms  p(95)=41.92ms max=6.31s   avg=149.05ms count=1749
+      { expected_response:true }...: min=3.92ms med=12.39ms p(90)=32.36ms  p(95)=37.52ms max=4.34s   avg=34.85ms  count=1714
+      { name:deposit }.............: min=9.7ms  med=30.43ms p(90)=166.98ms p(95)=6.3s    max=6.31s   avg=535.93ms count=443 
+      { name:deposits-mine }.......: min=3.92ms med=6.15ms  p(90)=10.18ms  p(95)=12ms    max=3s      avg=13.68ms  count=443 
+      { name:notifications }.......: min=3.93ms med=5.94ms  p(90)=9.22ms   p(95)=10.24ms max=25.63ms avg=6.49ms   count=443 
+    http_req_failed................: 2.00%  35 out of 1749
+    http_reqs......................: 1749   24.597126/s
+
+    EXECUTION
+    iteration_duration.............: min=1.02s  med=1.06s   p(90)=1.29s    p(95)=7.32s   max=10.32s  avg=1.58s    count=443 
+    iterations.....................: 443    6.230147/s
+    vus............................: 1      min=1          max=10
+    vus_max........................: 10     min=10         max=10
+
+    NETWORK
+    data_received..................: 10 MB  146 kB/s
+    data_sent......................: 1.4 MB 19 kB/s
+
+
+

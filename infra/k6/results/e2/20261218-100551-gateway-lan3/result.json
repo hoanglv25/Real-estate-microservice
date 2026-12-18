@@ -1,0 +1,74 @@
+{
+  "request": "deposit",
+  "total": 440,
+  "byPhase": {
+    "before": {
+      "total": 140,
+      "byStatusAndCode": {
+        "201 OK": 140
+      },
+      "reads": {
+        "cancel 200": 140,
+        "deposits-mine 200": 140,
+        "notifications 200": 140
+      },
+      "latencyMs": {
+        "p50": 34.48,
+        "p95": 143.58,
+        "max": 269.034072
+      },
+      "firstOkAt": "2026-12-18T10:05:57.290044336Z"
+    },
+    "during": {
+      "total": 40,
+      "byStatusAndCode": {
+        "504 UPSTREAM_TIMEOUT": 30,
+        "201 OK": 10
+      },
+      "reads": {
+        "deposits-mine 200": 30,
+        "notifications 200": 30,
+        "cancel 200": 10
+      },
+      "latencyMs": {
+        "p50": 6310.38,
+        "p95": 6314.03,
+        "max": 6316.245765
+      },
+      "firstOkAt": "2026-12-18T10:06:38.777089218Z"
+    },
+    "after": {
+      "total": 260,
+      "byStatusAndCode": {
+        "201 OK": 260
+      },
+      "reads": {
+        "deposits-mine 200": 270,
+        "notifications 200": 270,
+        "cancel 200": 260
+      },
+      "latencyMs": {
+        "p50": 28.61,
+        "p95": 43.54,
+        "max": 57.355887
+      },
+      "firstOkAt": "2026-12-18T10:06:39.854410975Z"
+    }
+  },
+  "byStatus": {
+    "201": 410,
+    "504": 30
+  },
+  "byStatusAndCode": {
+    "201 OK": 410,
+    "504 UPSTREAM_TIMEOUT": 30
+  },
+  "latencyMs": {
+    "min": 22.038498,
+    "p50": 30.28,
+    "p90": 176.81,
+    "p95": 6309.43,
+    "max": 6316.245765
+  },
+  "recoverySeconds": 2.33
+}
