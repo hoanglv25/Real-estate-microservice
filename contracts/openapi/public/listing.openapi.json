@@ -1,0 +1,1960 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Mọi phụ thuộc ổn"
+          },
+          "503": {
+            "description": "Có phụ thuộc chết (checks.<tên> = \"down\")"
+          }
+        },
+        "summary": "Trạng thái service và các phụ thuộc đang bật",
+        "tags": ["health"]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "HealthController_check[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Mọi phụ thuộc ổn"
+          },
+          "503": {
+            "description": "Có phụ thuộc chết (checks.<tên> = \"down\")"
+          }
+        },
+        "summary": "Trạng thái service và các phụ thuộc đang bật",
+        "tags": ["health"]
+      }
+    },
+    "/api/v1/listings": {
+      "post": {
+        "operationId": "ListingsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateListingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ListingDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Thêm sản phẩm (chờ duyệt, chưa hiện ở tìm kiếm)",
+        "tags": ["listings"]
+      },
+      "get": {
+        "description": "Chỉ tin đã duyệt, chưa xóa, không ẩn. Có lat, lng, radiusKm thì lọc theo bán kính (PostGIS); có lat, lng thì response có distanceM và sort=distance hợp lệ.",
+        "operationId": "ListingsController_search",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "listingType",
+            "required": false,
+            "in": "query",
+            "description": "v2.0. RENT (cho thuê) hoặc SALE (cần bán). Không có: trả cả hai loại",
+            "schema": {
+              "type": "string",
+              "enum": ["RENT", "SALE"]
+            }
+          },
+          {
+            "name": "minPrice",
+            "required": false,
+            "in": "query",
+            "description": "Giá thuê tối thiểu (VND)",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "required": false,
+            "in": "query",
+            "description": "Giá thuê tối đa (VND)",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "minArea",
+            "required": false,
+            "in": "query",
+            "description": "Diện tích tối thiểu (m²)",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxArea",
+            "required": false,
+            "in": "query",
+            "description": "Diện tích tối đa (m²)",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minBedrooms",
+            "required": false,
+            "in": "query",
+            "description": "v2.1. Số phòng ngủ tối thiểu; tin chưa khai số phòng bị loại",
+            "schema": {
+              "minimum": 0,
+              "maximum": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "minBathrooms",
+            "required": false,
+            "in": "query",
+            "description": "v2.1. Số phòng tắm tối thiểu; tin chưa khai số phòng bị loại",
+            "schema": {
+              "minimum": 0,
+              "maximum": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cityId",
+            "required": false,
+            "in": "query",
+            "description": "Tỉnh/thành (id từ GET /cities, v1.5). Id không có → kết quả rỗng",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "districtId",
+            "required": false,
+            "in": "query",
+            "description": "Quận/huyện (id từ GET /districts, v1.5 thay district dạng chuỗi). Id không có → kết quả rỗng",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "amenities",
+            "required": false,
+            "in": "query",
+            "description": "CSV, tin phải có mọi tiện ích. Mã hợp lệ: AIR_CONDITIONER, WATER_HEATER, WASHING_MACHINE, FRIDGE, WIFI, PARKING, ELEVATOR, PRIVATE_BATHROOM, BALCONY, FURNISHED, PET_ALLOWED",
+            "schema": {
+              "example": "WIFI,PARKING",
+              "type": "string"
+            }
+          },
+          {
+            "name": "available",
+            "required": false,
+            "in": "query",
+            "description": "true: chỉ tin AVAILABLE. Không có hoặc false: không lọc thêm (luôn loại HIDDEN)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "lat",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": -90,
+              "maximum": 90,
+              "example": 21.0054,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": -180,
+              "maximum": 180,
+              "example": 105.8431,
+              "type": "number"
+            }
+          },
+          {
+            "name": "radiusKm",
+            "required": false,
+            "in": "query",
+            "description": "Bán kính (km), lớn hơn 0 và tối đa 50, cần lat và lng. Có lat/lng mà không có radiusKm: không lọc bán kính, vẫn trả distanceM",
+            "schema": {
+              "maximum": 50,
+              "example": 2,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "distance cần lat, lng",
+            "schema": {
+              "default": "newest",
+              "type": "string",
+              "enum": ["newest", "price_asc", "price_desc", "distance"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ListingSummaryDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Tìm kiếm tin đăng: lọc giá, diện tích, quận, tiện ích, còn trống; bán kính; phân trang",
+        "tags": ["listings"]
+      }
+    },
+    "/api/v1/listings/mine": {
+      "get": {
+        "operationId": "ListingsController_mine",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ListingDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sản phẩm của tôi, kèm trạng thái duyệt và trạng thái BĐS",
+        "tags": ["listings"]
+      }
+    },
+    "/api/v1/listings/{id}": {
+      "get": {
+        "operationId": "ListingsController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ListingDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Chi tiết tin đăng (chỉ tin đã duyệt, chưa xóa; tin ẩn vẫn xem được)",
+        "tags": ["listings"]
+      },
+      "patch": {
+        "operationId": "ListingsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateListingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ListingDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "LISTING_NOT_OWNER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sửa sản phẩm (sửa nội dung hiển thị thì phải duyệt lại)",
+        "tags": ["listings"]
+      },
+      "delete": {
+        "operationId": "ListingsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "409": {
+            "description": "LISTING_HAS_ACTIVE_DEPOSIT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Xóa mềm (không xóa được tin đang có đơn đặt cọc)",
+        "tags": ["listings"]
+      }
+    },
+    "/api/v1/listings/{id}/hide": {
+      "post": {
+        "operationId": "ListingsController_hide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ListingDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_INVALID_STATUS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ẩn tin: AVAILABLE → HIDDEN",
+        "tags": ["listings"]
+      }
+    },
+    "/api/v1/listings/{id}/unhide": {
+      "post": {
+        "operationId": "ListingsController_unhide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ListingDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_INVALID_STATUS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hiện lại tin: HIDDEN → AVAILABLE",
+        "tags": ["listings"]
+      }
+    },
+    "/api/v1/listings/{id}/images/upload-url": {
+      "post": {
+        "operationId": "ListingsController_uploadUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadUrlDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UploadUrlResponseDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_IMAGE_LIMIT_REACHED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Xin URL tải ảnh lên S3 (presigned PUT, service đặt key)",
+        "tags": ["listings"]
+      }
+    },
+    "/api/v1/listings/{id}/images": {
+      "post": {
+        "operationId": "ListingsController_confirmImage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmImageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Key đã có: trả ảnh đã có",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ListingImageDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ListingImageDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_IMAGE_LIMIT_REACHED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Xác nhận ảnh đã tải (kiểm kích thước bằng HeadObject). Gọi lại cùng key: 200",
+        "tags": ["listings"]
+      }
+    },
+    "/api/v1/admin/listings": {
+      "get": {
+        "operationId": "ListingsAdminController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "approvalStatus",
+            "required": false,
+            "in": "query",
+            "description": "Chỉ lấy tin có trạng thái duyệt này. PENDING_REVIEW sắp tin cũ nhất trước (hàng chờ duyệt); còn lại mới nhất trước",
+            "schema": {
+              "type": "string",
+              "enum": ["PENDING_REVIEW", "APPROVED", "REJECTED"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ListingDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách tin kèm trạng thái duyệt (lọc approvalStatus; chờ duyệt: cũ nhất trước), phân trang",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/listings/{id}/approve": {
+      "post": {
+        "operationId": "ListingsAdminController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ListingDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_ALREADY_REVIEWED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Duyệt tin đang chờ duyệt",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/listings/{id}/reject": {
+      "post": {
+        "operationId": "ListingsAdminController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectListingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ListingDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LISTING_ALREADY_REVIEWED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Từ chối tin đang chờ duyệt (lý do bắt buộc)",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/cities": {
+      "get": {
+        "operationId": "LocationsController_listCities",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CityDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Danh sách tỉnh/thành (danh mục địa giới trước 1/7/2025)",
+        "tags": ["locations"]
+      }
+    },
+    "/api/v1/districts": {
+      "get": {
+        "description": "cityId không có trong danh mục → danh sách rỗng. Gọi pageSize=50 để lấy đủ một trang.",
+        "operationId": "LocationsController_listDistricts",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cityId",
+            "required": true,
+            "in": "query",
+            "description": "Id tỉnh/thành lấy từ GET /cities",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DistrictDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Quận/huyện của một tỉnh/thành",
+        "tags": ["locations"]
+      }
+    },
+    "/api/v1/favorites": {
+      "get": {
+        "operationId": "FavoritesController_listMine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ListingSummaryDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách BĐS yêu thích của tôi (mới lưu trước)",
+        "tags": ["favorites"]
+      },
+      "delete": {
+        "operationId": "FavoritesController_clearAll",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Xóa toàn bộ BĐS yêu thích của tôi",
+        "tags": ["favorites"]
+      }
+    },
+    "/api/v1/favorites/{listingId}": {
+      "post": {
+        "operationId": "FavoritesController_add",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "LISTING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Thêm BĐS vào danh sách yêu thích",
+        "tags": ["favorites"]
+      },
+      "delete": {
+        "operationId": "FavoritesController_remove",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bỏ một BĐS khỏi danh sách yêu thích",
+        "tags": ["favorites"]
+      }
+    }
+  },
+  "info": {
+    "title": "listing API",
+    "description": "API công khai /api/v1 (API nội bộ /internal không nằm trong tài liệu này)",
+    "version": "0.1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "ResponseMetaDto": {
+        "type": "object",
+        "properties": {
+          "correlationId": {
+            "type": "string",
+            "example": "abc-123",
+            "description": "ID truy vết, trùng header X-Request-ID"
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-11-06T10:00:00.000Z",
+            "format": "date-time"
+          },
+          "page": {
+            "type": "number",
+            "example": 1,
+            "description": "Chỉ có ở danh sách phân trang"
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 20
+          },
+          "total": {
+            "type": "number",
+            "example": 134
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 7
+          }
+        },
+        "required": ["correlationId", "timestamp"]
+      },
+      "ListingImageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Presigned GET, hết hạn sau S3_PRESIGN_TTL_SECONDS"
+          },
+          "sortOrder": {
+            "type": "integer"
+          }
+        },
+        "required": ["id", "url", "sortOrder"]
+      },
+      "ListingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "listingType": {
+            "type": "string",
+            "enum": ["RENT", "SALE"],
+            "description": "v2.0: RENT (cho thuê) | SALE (cần bán)"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "propertyType": {
+            "type": "string",
+            "enum": ["ROOM", "APARTMENT", "HOUSE"]
+          },
+          "priceVnd": {
+            "type": "integer"
+          },
+          "depositAmountVnd": {
+            "type": "integer",
+            "nullable": true,
+            "description": "null khi listingType = SALE (v2.0)"
+          },
+          "areaM2": {
+            "type": "number"
+          },
+          "bedrooms": {
+            "type": "integer",
+            "nullable": true,
+            "description": "v2.1: số phòng ngủ; null = chưa khai"
+          },
+          "bathrooms": {
+            "type": "integer",
+            "nullable": true,
+            "description": "v2.1: số phòng tắm; null = chưa khai"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Tỉnh/thành (RE.LOCATION)"
+          },
+          "city": {
+            "type": "string",
+            "example": "Hà Nội",
+            "description": "Tên tỉnh/thành, đọc từ danh mục"
+          },
+          "districtId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Quận/huyện (RE.LOCATION)"
+          },
+          "district": {
+            "type": "string",
+            "example": "Hai Bà Trưng",
+            "description": "Tên quận/huyện, đọc từ danh mục"
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AIR_CONDITIONER",
+                "WATER_HEATER",
+                "WASHING_MACHINE",
+                "FRIDGE",
+                "WIFI",
+                "PARKING",
+                "ELEVATOR",
+                "PRIVATE_BATHROOM",
+                "BALCONY",
+                "FURNISHED",
+                "PET_ALLOWED"
+              ]
+            }
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["AVAILABLE", "HELD", "DEPOSITED", "RENTED", "HIDDEN"]
+          },
+          "approvalStatus": {
+            "type": "string",
+            "enum": ["PENDING_REVIEW", "APPROVED", "REJECTED"]
+          },
+          "rejectReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingImageDto"
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ownerId",
+          "listingType",
+          "title",
+          "propertyType",
+          "priceVnd",
+          "depositAmountVnd",
+          "areaM2",
+          "bedrooms",
+          "bathrooms",
+          "cityId",
+          "city",
+          "districtId",
+          "district",
+          "amenities",
+          "lat",
+          "lng",
+          "status",
+          "approvalStatus",
+          "rejectReason",
+          "images",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateListingDto": {
+        "type": "object",
+        "properties": {
+          "listingType": {
+            "type": "string",
+            "enum": ["RENT", "SALE"],
+            "default": "RENT",
+            "description": "v2.0. RENT: cho thuê (nhận đặt cọc). SALE: cần bán (không có tiền cọc, không đặt cọc được). Không sửa được sau khi tạo"
+          },
+          "title": {
+            "type": "string",
+            "example": "Phòng 25m2 gần ĐH Bách Khoa",
+            "minLength": 5,
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "propertyType": {
+            "type": "string",
+            "enum": ["ROOM", "APARTMENT", "HOUSE"]
+          },
+          "priceVnd": {
+            "type": "integer",
+            "example": 3500000,
+            "description": "RENT: giá thuê tháng (VND), tối thiểu 500000; tiền cọc tự tính 10% (v2.2). SALE: giá bán (VND)"
+          },
+          "areaM2": {
+            "type": "number",
+            "example": 25.5,
+            "description": "Diện tích (m²), tối đa 2 chữ số thập phân"
+          },
+          "bedrooms": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 50,
+            "example": 2,
+            "description": "v2.1. Số phòng ngủ (0 = studio). Không gửi hoặc null: chưa khai; route sửa gửi null để xóa"
+          },
+          "bathrooms": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 50,
+            "example": 1,
+            "description": "v2.1. Số phòng tắm. Không gửi hoặc null: chưa khai; route sửa gửi null để xóa"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id tỉnh/thành lấy từ GET /cities (RE.LOCATION; v1.5 thay city dạng chuỗi)"
+          },
+          "districtId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id quận/huyện lấy từ GET /districts?cityId=…; phải thuộc cityId (v1.5 thay district dạng chuỗi)"
+          },
+          "amenities": {
+            "type": "array",
+            "default": [],
+            "items": {
+              "type": "string",
+              "enum": [
+                "AIR_CONDITIONER",
+                "WATER_HEATER",
+                "WASHING_MACHINE",
+                "FRIDGE",
+                "WIFI",
+                "PARKING",
+                "ELEVATOR",
+                "PRIVATE_BATHROOM",
+                "BALCONY",
+                "FURNISHED",
+                "PET_ALLOWED"
+              ]
+            }
+          },
+          "lat": {
+            "type": "number",
+            "example": 21.0054,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "example": 105.8431,
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "title",
+          "propertyType",
+          "priceVnd",
+          "areaM2",
+          "address",
+          "cityId",
+          "districtId",
+          "lat",
+          "lng"
+        ]
+      },
+      "ErrorBodyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "EXAMPLE_NAME_TAKEN",
+            "description": "Mã lỗi ổn định, client dựa vào đây để xử lý"
+          },
+          "message": {
+            "type": "string",
+            "example": "Tên đã tồn tại",
+            "description": "Thông điệp cho người đọc"
+          },
+          "details": {
+            "type": "object",
+            "description": "Dữ liệu bổ sung (lỗi từng trường, id liên quan...)"
+          }
+        },
+        "required": ["code", "message"]
+      },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBodyDto"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMetaDto"
+          }
+        },
+        "required": ["error", "meta"]
+      },
+      "ListingSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "listingType": {
+            "type": "string",
+            "enum": ["RENT", "SALE"],
+            "description": "v2.0: RENT (cho thuê) | SALE (cần bán)"
+          },
+          "title": {
+            "type": "string"
+          },
+          "propertyType": {
+            "type": "string",
+            "enum": ["ROOM", "APARTMENT", "HOUSE"]
+          },
+          "priceVnd": {
+            "type": "integer"
+          },
+          "depositAmountVnd": {
+            "type": "integer",
+            "nullable": true,
+            "description": "null khi listingType = SALE (v2.0)"
+          },
+          "areaM2": {
+            "type": "number"
+          },
+          "bedrooms": {
+            "type": "integer",
+            "nullable": true,
+            "description": "v2.1: số phòng ngủ; null = chưa khai"
+          },
+          "bathrooms": {
+            "type": "integer",
+            "nullable": true,
+            "description": "v2.1: số phòng tắm; null = chưa khai"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Tỉnh/thành (RE.LOCATION)"
+          },
+          "city": {
+            "type": "string",
+            "example": "Hà Nội",
+            "description": "Tên tỉnh/thành, đọc từ danh mục"
+          },
+          "districtId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Quận/huyện (RE.LOCATION)"
+          },
+          "district": {
+            "type": "string",
+            "example": "Hai Bà Trưng",
+            "description": "Tên quận/huyện, đọc từ danh mục"
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AIR_CONDITIONER",
+                "WATER_HEATER",
+                "WASHING_MACHINE",
+                "FRIDGE",
+                "WIFI",
+                "PARKING",
+                "ELEVATOR",
+                "PRIVATE_BATHROOM",
+                "BALCONY",
+                "FURNISHED",
+                "PET_ALLOWED"
+              ]
+            }
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["AVAILABLE", "HELD", "DEPOSITED", "RENTED", "HIDDEN"],
+            "description": "AVAILABLE, HELD, DEPOSITED hoặc RENTED (không bao giờ HIDDEN)"
+          },
+          "coverImageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Presigned GET của ảnh bìa; null khi tin chưa có ảnh"
+          },
+          "distanceM": {
+            "type": "integer",
+            "description": "Khoảng cách (mét) từ lat/lng của request; chỉ có khi request có lat và lng"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ownerId",
+          "listingType",
+          "title",
+          "propertyType",
+          "priceVnd",
+          "depositAmountVnd",
+          "areaM2",
+          "bedrooms",
+          "bathrooms",
+          "cityId",
+          "city",
+          "districtId",
+          "district",
+          "amenities",
+          "lat",
+          "lng",
+          "status",
+          "coverImageUrl",
+          "createdAt"
+        ]
+      },
+      "UpdateListingDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Phòng 25m2 gần ĐH Bách Khoa",
+            "minLength": 5,
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "propertyType": {
+            "type": "string",
+            "enum": ["ROOM", "APARTMENT", "HOUSE"]
+          },
+          "priceVnd": {
+            "type": "integer",
+            "example": 3500000,
+            "description": "RENT: giá thuê tháng (VND), tối thiểu 500000; tiền cọc tự tính 10% (v2.2). SALE: giá bán (VND)"
+          },
+          "areaM2": {
+            "type": "number",
+            "example": 25.5,
+            "description": "Diện tích (m²), tối đa 2 chữ số thập phân"
+          },
+          "bedrooms": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 50,
+            "example": 2,
+            "description": "v2.1. Số phòng ngủ (0 = studio). Không gửi hoặc null: chưa khai; route sửa gửi null để xóa"
+          },
+          "bathrooms": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 50,
+            "example": 1,
+            "description": "v2.1. Số phòng tắm. Không gửi hoặc null: chưa khai; route sửa gửi null để xóa"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id tỉnh/thành lấy từ GET /cities (RE.LOCATION; v1.5 thay city dạng chuỗi)"
+          },
+          "districtId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id quận/huyện lấy từ GET /districts?cityId=…; phải thuộc cityId (v1.5 thay district dạng chuỗi)"
+          },
+          "amenities": {
+            "type": "array",
+            "default": [],
+            "items": {
+              "type": "string",
+              "enum": [
+                "AIR_CONDITIONER",
+                "WATER_HEATER",
+                "WASHING_MACHINE",
+                "FRIDGE",
+                "WIFI",
+                "PARKING",
+                "ELEVATOR",
+                "PRIVATE_BATHROOM",
+                "BALCONY",
+                "FURNISHED",
+                "PET_ALLOWED"
+              ]
+            }
+          },
+          "lat": {
+            "type": "number",
+            "example": 21.0054,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "example": 105.8431,
+            "minimum": -180,
+            "maximum": 180
+          }
+        }
+      },
+      "UploadUrlResponseDto": {
+        "type": "object",
+        "properties": {
+          "uploadUrl": {
+            "type": "string",
+            "description": "Presigned PUT. Client PUT đúng Content-Type đã khai"
+          },
+          "key": {
+            "type": "string",
+            "example": "listings/0b0a8b5e-7f9e-4c3a-9d2a-2f5f4b9c1a11/6f1c0000.jpg"
+          },
+          "expiresInSeconds": {
+            "type": "number",
+            "example": 900
+          }
+        },
+        "required": ["uploadUrl", "key", "expiresInSeconds"]
+      },
+      "UploadUrlDto": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string",
+            "example": "image/jpeg",
+            "description": "Thuộc LISTING_IMAGE_TYPES"
+          }
+        },
+        "required": ["contentType"]
+      },
+      "ConfirmImageDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 300,
+            "example": "listings/0b0a8b5e-7f9e-4c3a-9d2a-2f5f4b9c1a11/6f1c0000.jpg"
+          }
+        },
+        "required": ["key"]
+      },
+      "RejectListingDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "Ảnh không đúng với căn phòng"
+          }
+        },
+        "required": ["reason"]
+      },
+      "CityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Hà Nội"
+          }
+        },
+        "required": ["id", "name"]
+      },
+      "DistrictDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Hai Bà Trưng"
+          }
+        },
+        "required": ["id", "cityId", "name"]
+      }
+    }
+  }
+}
