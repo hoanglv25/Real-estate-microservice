@@ -1,0 +1,37 @@
+time="2026-12-18T10:25:37Z" level=info msg="E1: 50 người thuê, tin 4cdc60b5-bcff-4eb3-a5d9-29a405ac56d3, đích rental" source=console
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:deposit}
+    ✓ 'max>=0' max=91.79ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 50      51.595157/s
+    checks_succeeded...: 100.00% 50 out of 50
+    checks_failed......: 0.00%   0 out of 50
+
+    ✓ có phản hồi
+
+    CUSTOM
+    deposit_status.................: 50     51.595157/s
+
+    HTTP
+    http_req_duration..............: min=9.26ms  med=19.89ms p(90)=77.84ms p(95)=84.3ms  max=91.79ms avg=34.9ms  count=100
+      { expected_response:true }...: min=13.11ms med=17.23ms p(90)=20.01ms p(95)=21.05ms max=70.37ms avg=17.96ms count=51 
+      { name:deposit }.............: min=9.26ms  med=51.84ms p(90)=84.43ms p(95)=88.2ms  max=91.79ms avg=52.89ms count=50 
+    http_req_failed................: 49.00% 49 out of 100
+    http_reqs......................: 100    103.190314/s
+
+    EXECUTION
+    iteration_duration.............: min=10.17ms med=53.49ms p(90)=86.09ms p(95)=89ms    max=92.91ms avg=54.68ms count=50 
+    iterations.....................: 50     51.595157/s
+
+    NETWORK
+    data_received..................: 85 kB  88 kB/s
+    data_sent......................: 55 kB  56 kB/s
+
+
+

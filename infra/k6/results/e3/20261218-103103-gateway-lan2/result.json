@@ -1,0 +1,189 @@
+{
+  "experiment": "e3",
+  "vus": 5,
+  "downAtSecond": 3,
+  "upAfterSeconds": 30,
+  "deposits": [
+    {
+      "listingId": "b68c0127-846a-461d-bb3d-344eac5e9389",
+      "depositStatus": 201,
+      "depositCode": null,
+      "depositMs": 50.26,
+      "depositId": "71aa8379-2912-41e7-ae63-0f610c3e89a7",
+      "webhookStatus": 200,
+      "webhookMs": 15.09
+    },
+    {
+      "listingId": "621c8b8b-3386-4244-abe9-40853153ef5e",
+      "depositStatus": 201,
+      "depositCode": null,
+      "depositMs": 35.99,
+      "depositId": "9e5d8146-2c83-40f7-8d22-b11842953c21",
+      "webhookStatus": 200,
+      "webhookMs": 15.96
+    },
+    {
+      "listingId": "dcc4f663-de1f-4e3e-9cbd-ca302800e116",
+      "depositStatus": 201,
+      "depositCode": null,
+      "depositMs": 34.86,
+      "depositId": "86f50a70-9e33-48ef-93f6-1b6a693ee5d4",
+      "webhookStatus": 200,
+      "webhookMs": 14.12
+    },
+    {
+      "listingId": "7b248765-61fb-424a-8712-eb1a6505dcfd",
+      "depositStatus": 201,
+      "depositCode": null,
+      "depositMs": 32.48,
+      "depositId": "50de54dd-e3be-42ca-a078-7b363d7b00bb",
+      "webhookStatus": 200,
+      "webhookMs": 12.62
+    },
+    {
+      "listingId": "5ad937e9-e765-407a-8fa2-56076d9ee2fe",
+      "depositStatus": 201,
+      "depositCode": null,
+      "depositMs": 31.54,
+      "depositId": "64a9d66d-e87b-44d6-9121-65f538eaab6c",
+      "webhookStatus": 200,
+      "webhookMs": 14.17
+    }
+  ],
+  "depositsWhileRabbitDown": {
+    "byStatus": {
+      "201 OK": 5
+    },
+    "webhookByStatus": {
+      "200": 5
+    },
+    "paymentOrders": [
+      {
+        "status": "PAID",
+        "n": 5
+      }
+    ],
+    "rentalDeposits": [
+      {
+        "status": "PENDING_PAYMENT",
+        "n": 5
+      }
+    ]
+  },
+  "outbox": {
+    "atStart": {
+      "identity": 0,
+      "listing": 0,
+      "rental": 0,
+      "payment": 0
+    },
+    "afterDeposits": {
+      "identity": 0,
+      "listing": 0,
+      "rental": 5,
+      "payment": 0
+    },
+    "beforeRabbitStart": {
+      "identity": 0,
+      "listing": 0,
+      "rental": 6,
+      "payment": 5
+    }
+  },
+  "convergence": {
+    "outboxEmptySeconds": 11.2,
+    "allPaidSeconds": 11.2,
+    "finalDeposits": [
+      {
+        "status": "PAID",
+        "n": 5
+      }
+    ],
+    "timeline": [
+      {
+        "t": 1.2,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 2.8,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 4.5,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 6.3,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 7.9,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 9.6,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 6,
+          "payment": 5
+        },
+        "paid": 0
+      },
+      {
+        "t": 11.2,
+        "outbox": {
+          "identity": 0,
+          "listing": 0,
+          "rental": 0,
+          "payment": 0
+        },
+        "paid": 5
+      }
+    ]
+  },
+  "processedEvents": {
+    "rental": {
+      "published": 5,
+      "processed": 5,
+      "distinct": 5,
+      "missing": 0
+    },
+    "notification": {
+      "published": 5,
+      "processed": 5,
+      "distinct": 5,
+      "missing": 0
+    }
+  }
+}

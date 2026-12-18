@@ -92,7 +92,8 @@ Thời gian đó dài hơn `LISTING_CALL_TIMEOUT_MS=2000`, nên mỗi lần gọ
 (`ECONNREFUSED`) nên ra `503` nhanh. Số request trong lúc tắt ít hơn (40 so với 190) vì mỗi người thuê chờ 6,3 giây một lượt.
 
 **payOS giả.** `.env` của máy nhóm có thể chứa khóa payOS production: E2 và Newman tạo, hủy hàng trăm link mỗi lần chạy.
-Luôn trỏ payment vào `payos-fake.mjs` (tạo, hủy, tra cứu link; ký `data` bằng `PAYOS_CHECKSUM_KEY`) trước khi đo:
+`run.mjs` từ chối chạy khi container `re-payment` không có `PAYOS_BASE_URL` (thêm `--real-payos` nếu chắc chắn khóa là
+môi trường thử; `meta.json` ghi `payos: fake|real`). Luôn trỏ payment vào `payos-fake.mjs` (tạo, hủy, tra cứu link; ký `data` bằng `PAYOS_CHECKSUM_KEY`) trước khi đo:
 
 ```powershell
 node infra/k6/payos-fake.mjs                     # cửa sổ riêng, nghe 127.0.0.1:3999, in số lệnh mỗi 15 s
@@ -125,7 +126,69 @@ payOS là máy chủ giả, mã nguồn `develop@a736cbf`, `HTTP_TIMEOUT_MS=3000
 3 giây của gateway), không tạo đơn và không để lại giữ chỗ mồ côi; các chức năng không cần listing vẫn chạy. Bật lại
 khoảng 1 giây là đặt cọc thành công trở lại.
 
-## 5. Thêm thí nghiệm
+## 5. E1 — 50 người cùng đặt cọc một tin
+
+```powershell
+pnpm exp:run e1 --trial                          # làm nóng
+pnpm exp:run e1 --label lan1                     # lan1–3 qua gateway, chờ ≥ 60 s giữa hai lần (rate limit đăng nhập)
+pnpm exp:run e1 --target rental --label lan1     # lan1–3 gọi thẳng rental
+```
+
+**Kết quả đo trên Docker 18/12/2026** (cùng máy và cấu hình như E2, **payOS giả**, mã nguồn `develop@46c3bbc`, 50 người thuê,
+mỗi lần một tin `AVAILABLE` khác; 1 lần làm nóng + 3 lần mỗi đích; lần 1 / lần 2 / lần 3):
+
+| Chỉ số                                   | Qua gateway                   | Gọi thẳng rental              | Kỳ vọng |
+| ---------------------------------------- | ----------------------------- | ----------------------------- | ------- |
+| `201`                                    | 1 / 1 / 1                     | 1 / 1 / 1                     | 1       |
+| `409 RENTAL_DEPOSIT_IN_PROGRESS`         | 49 / 49 / 45                  | 44 / 44 / 45                  |         |
+| `409 LISTING_NOT_AVAILABLE`              | 0 / 0 / 4                     | 5 / 5 / 4                     |         |
+| `5xx`                                    | 0                             | 0                             | 0       |
+| Đơn hoạt động trên tin sau khi đo        | 1 / 1 / 1 (tin `HELD`)        | 1 / 1 / 1 (tin `HELD`)        | 1       |
+| Tin có > 1 đơn hoạt động (toàn hệ thống) | 0                             | 0                             | 0       |
+| p50 / p95 `POST /deposits` (ms)          | 72 / 121 · 52 / 89 · 83 / 139 | 80 / 177 · 55 / 113 · 52 / 88 |         |
+
+Đọc kết quả: đúng một người giữ được chỗ ở cả 6 lần. Phần lớn bị chặn sớm ở khóa Redis theo tin
+(`RENTAL_DEPOSIT_IN_PROGRESS`); vài request đến sau khi khóa đã nhả nhưng tin đã `HELD` thì bị listing chặn
+(`LISTING_NOT_AVAILABLE`, `UPDATE ... WHERE status='AVAILABLE'`): hai lớp chặn đều có tác dụng. Với 50 request, chênh lệch
+độ trễ giữa đi qua gateway và gọi thẳng rental nhỏ hơn dao động giữa các lần đo, không tách được chi phí gateway.
+Đơn `201` của mỗi lần để nguyên `PENDING_PAYMENT` và hết hạn sau `HOLD_TTL_SECONDS` (`HoldExpiryJob`).
+
+## 6. E3 — tắt RabbitMQ rồi bật lại
+
+```powershell
+pnpm exp:run e3 --trial            # làm nóng
+pnpm exp:run e3 --label lan1       # rồi lan2, lan3
+```
+
+`e3-rabbitmq-down.mjs` (chạy bằng Node, không k6: cần đọc `payos_order_code` để gửi webhook có chữ ký và đo outbox theo thời
+gian): đăng nhập 5 người thuê `k6-tenant-021…025`, chọn 5 tin `AVAILABLE`, `docker stop re-rabbitmq`, mỗi người đặt cọc
+một tin, gửi webhook payOS hợp lệ (ký bằng khóa của payOS giả `fake-checksum-key`, đổi bằng `PAYOS_FAKE_CHECKSUM_KEY`) cho
+từng đơn qua gateway, giữ RabbitMQ tắt 30 giây, đọc outbox tồn, `docker start re-rabbitmq`, rồi mỗi lượt (~1,6 s, 5 lệnh
+`psql`) đọc outbox tồn và số đơn `PAID` tới khi outbox rỗng và đủ đơn `PAID`. Cuối cùng đối chiếu `processed_events` của
+rental, notification với các `payment.deposited` đã phát. `result.json`: từng đơn (status, ms), outbox các mốc, `timeline`,
+`processedEvents`; `run.log`: diễn biến. Đơn đo xong ở `PAID`, tin `DEPOSITED` (tiền giả vào ví trung gian): mỗi lần dùng
+hết 5 tin.
+
+**Kết quả đo trên Docker 18/12/2026** (cùng máy, **payOS giả**, mã nguồn `develop@46c3bbc`; 1 lần làm nóng + 3 lần đo;
+lần 1 / lần 2 / lần 3):
+
+| Chỉ số                                              | Kỳ vọng               | Kết quả                                                                            |
+| --------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------- |
+| `POST /deposits` khi RabbitMQ tắt                   | `201`                 | 5/5 `201` ở cả 3 lần; 27–50 ms                                                     |
+| Webhook khi RabbitMQ tắt                            | `200`, payment commit | 5/5 `200` (12–16 ms); payment order `PAID` 5/5; đơn ở rental vẫn `PENDING_PAYMENT` |
+| Outbox tồn lúc bật lại (rental + payment)           | > 0                   | 6 + 5 ở cả 3 lần (rental: 5 `deposit` mới + 1 sự kiện của job nền)                 |
+| Thời gian tới khi outbox rỗng (giây sau lệnh bật)   |                       | 13,0 / 11,2 / 13,0                                                                 |
+| Đơn chuyển `PAID` sau khi bật (giây)                | Có                    | 5/5, sau 11,3 / 11,2 / 11,4                                                        |
+| `processed_events` = số `payment.deposited` đã phát | Có                    | rental 5 = 5, notification 5 = 5, không thiếu, không trùng (3 lần)                 |
+| Ví trung gian: số dư = Σ vào − Σ ra                 | Đúng                  | Đúng (3 lần)                                                                       |
+
+Đọc kết quả: khi RabbitMQ tắt, đặt cọc và webhook vẫn trả lời bình thường vì chỉ ghi DB (dữ liệu và sự kiện cùng một
+transaction trong outbox); chỉ bước chạy bằng sự kiện (rental chuyển đơn sang `PAID`, thông báo) bị trễ. Bật lại thì
+RabbitMQ cần ~7,8 giây để khởi động (log `Server startup complete` lần 3), thêm vài giây để kết nối của các service tự nối
+lại, rồi outbox được gửi hết và mọi đơn về `PAID` sau ~11–13 giây, không mất và không xử lý trùng sự kiện nào.
+Độ phân giải thời gian ~1,6 giây (một lượt đọc DB).
+
+## 7. Thêm thí nghiệm
 
 Viết kịch bản `eN-<tên>.js` (dùng `lib/common.js`), thêm một dòng vào `EXPERIMENTS` trong `run.mjs`
 (`script`, tên request đo, tên metric đếm status).

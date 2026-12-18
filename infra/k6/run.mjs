@@ -2,6 +2,10 @@
 //
 //   pnpm exp:run e1 [--target gateway|rental] [--vus 50] [--listing <id>] [--label x] [--trial] [--settle 5]
 //   pnpm exp:run e2 [--vus 10] [--label x] [--trial]     # tự dừng container re-listing ở giây 15, bật lại ở giây 40
+//   pnpm exp:run e3 [--vus 5] [--label x] [--trial]      # tắt re-rabbitmq, đặt cọc + webhook, bật lại, đo hội tụ
+//
+// Mọi thí nghiệm có đặt cọc nên payment tạo link payOS: run.mjs từ chối chạy khi container payment không trỏ vào
+// payOS giả (thiếu PAYOS_BASE_URL), trừ khi thêm --real-payos. Xem mục "payOS giả" trong README.
 //
 // Trình tự: ảnh chụp trước → k6 trong Docker (network realestate-net) → chờ `--settle` giây (outbox kịp gửi) →
 // ảnh chụp sau → result.json (đếm lại từ file thô) + meta.json (commit, máy, cấu hình đang chạy của container).
@@ -10,7 +14,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import { readRootEnv, takeSnapshot } from './snapshot.mjs';
 
 const k6Dir = dirname(fileURLToPath(import.meta.url));
@@ -29,6 +33,8 @@ const EXPERIMENTS = {
     vus: 10,
     fault: { container: 're-listing', ready: /E2: /, downAt: 15, upAt: 40 },
   },
+  // E3: không dùng k6 (cần đọc payment_db để gửi webhook có chữ ký, đo outbox theo thời gian), chạy bằng Node.
+  e3: { runner: 'e3-rabbitmq-down.mjs', vus: 5 },
 };
 const K6_IMAGE = process.env.K6_IMAGE || 'grafana/k6:1.8.2';
 const NETWORK = 'realestate-net';
@@ -51,10 +57,11 @@ function fail(msg) {
 
 function parseArgs(argv) {
   const [exp, ...rest] = argv;
-  const opts = { exp, target: 'gateway', settle: 5, trial: false };
+  const opts = { exp, target: 'gateway', settle: 5, trial: false, realPayos: false };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     if (a === '--trial') opts.trial = true;
+    else if (a === '--real-payos') opts.realPayos = true;
     else if (['--target', '--vus', '--listing', '--label', '--settle'].includes(a))
       opts[a.slice(2)] = rest[++i];
     else fail(`Tham số lạ: ${a}`);
@@ -91,6 +98,13 @@ async function pickListing(env) {
   if (!body.data?.length)
     fail('Không còn tin RENT nào AVAILABLE (seed:listings hoặc reset dữ liệu)');
   return body.data[0].id;
+}
+
+/** Container payment có trỏ vào payOS giả không (chỉ xem có PAYOS_BASE_URL, không đọc giá trị khóa). */
+function paymentUsesFakePayos() {
+  const raw = trySh('docker', ['inspect', '--format', '{{json .Config.Env}}', 're-payment']);
+  if (!raw) return null;
+  return JSON.parse(raw).some((kv) => kv.startsWith('PAYOS_BASE_URL=') && kv.length > 15);
 }
 
 /** Biến cấu hình đang chạy thật trong container (docker inspect), lọc bỏ mọi tên giống bí mật. */
@@ -265,8 +279,15 @@ async function main() {
   if (!trySh('docker', ['network', 'inspect', NETWORK])) {
     fail(`Không thấy network Docker ${NETWORK}. Chạy compose --profile dev --profile apps trước.`);
   }
+  const fakePayos = paymentUsesFakePayos();
+  if (!fakePayos && !opts.realPayos) {
+    fail(
+      'Container re-payment không trỏ vào payOS giả (thiếu PAYOS_BASE_URL): mỗi đơn sẽ tạo link payOS thật. ' +
+        'Bật payOS giả theo README (mục "payOS giả"), hoặc thêm --real-payos nếu chắc chắn khóa là môi trường thử.',
+    );
+  }
   const env = readRootEnv();
-  const listingId = opts.listing || (await pickListing(env));
+  const listingId = exp.runner ? null : opts.listing || (await pickListing(env));
 
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-');
   const name = [stamp, opts.target, opts.label].filter(Boolean).join('-');
@@ -276,7 +297,7 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
   const inContainer = '/k6/' + relative(k6Dir, outDir).split('\\').join('/');
   console.log(
-    `Thí nghiệm ${opts.exp}: tin ${listingId}, ${opts.vus} người, đích ${opts.target}\nKết quả: ${relative(repo, outDir)}`,
+    `Thí nghiệm ${opts.exp}: tin ${listingId ?? 'mỗi người một tin'}, ${opts.vus} người, đích ${opts.target}\nKết quả: ${relative(repo, outDir)}`,
   );
 
   const meta = {
@@ -304,6 +325,7 @@ async function main() {
       docker: trySh('docker', ['version', '--format', '{{.Server.Version}}']),
     },
     k6: { image: K6_IMAGE, version: trySh('docker', ['run', '--rm', K6_IMAGE, 'version']) },
+    payos: fakePayos ? 'fake (PAYOS_BASE_URL)' : 'real',
     config: runningConfig(),
   };
 
@@ -311,6 +333,11 @@ async function main() {
     join(outDir, 'snapshot-before.json'),
     JSON.stringify(takeSnapshot({ listingId }), null, 2) + '\n',
   );
+
+  if (exp.runner) {
+    await runNodeExperiment(opts, exp, env, meta, outDir);
+    return;
+  }
 
   const k6 = await runK6(
     [
@@ -380,6 +407,53 @@ async function main() {
         latencyMs: result.latencyMs,
         byPhase: result.byPhase,
         recoverySeconds: result.recoverySeconds,
+      },
+      null,
+      2,
+    ),
+  );
+}
+
+/** Thí nghiệm chạy bằng Node (E3): module `exp.runner` tự tạo sự cố và tự đo, run.mjs lo ảnh chụp, meta, lưu file. */
+async function runNodeExperiment(opts, exp, env, meta, outDir) {
+  const mod = await import(new URL(exp.runner, import.meta.url).href);
+  const base = process.env.GATEWAY_URL || `http://localhost:${env.GATEWAY_PORT || 8080}`;
+  let run;
+  try {
+    run = await mod.runE3({
+      vus: opts.vus,
+      base,
+      password: process.env.SEED_USER_PASSWORD,
+      checksumKey: process.env.PAYOS_FAKE_CHECKSUM_KEY || 'fake-checksum-key',
+    });
+  } catch (err) {
+    // Sự cố đã gây ra phải được gỡ dù kịch bản lỗi giữa chừng
+    trySh('docker', ['start', 're-rabbitmq']);
+    throw err;
+  }
+  meta.listingIds = run.listingIds;
+  meta.fault = { container: 're-rabbitmq', events: run.faults };
+  meta.finishedAt = new Date().toISOString();
+  writeFileSync(join(outDir, 'run.log'), run.log);
+  if (opts.settle > 0) await new Promise((r) => setTimeout(r, opts.settle * 1000));
+  writeFileSync(
+    join(outDir, 'snapshot-after.json'),
+    JSON.stringify(takeSnapshot(), null, 2) + '\n',
+  );
+  writeFileSync(join(outDir, 'meta.json'), JSON.stringify(meta, null, 2) + '\n');
+  writeFileSync(join(outDir, 'result.json'), JSON.stringify(run.result, null, 2) + '\n');
+  const redacted = sanitizeResults(outDir);
+  if (redacted > 0)
+    console.warn(`Cảnh báo: đã che ${redacted} chuỗi giống token còn sót trong kết quả`);
+  const { timeline, ...convergence } = run.result.convergence;
+  console.log('\nKết quả:');
+  console.log(
+    JSON.stringify(
+      {
+        depositsWhileRabbitDown: run.result.depositsWhileRabbitDown,
+        outbox: run.result.outbox,
+        convergence: { ...convergence, samples: timeline.length },
+        processedEvents: run.result.processedEvents,
       },
       null,
       2,

@@ -27,7 +27,7 @@ export function readRootEnv() {
 const ACTIVE = `('PENDING_PAYMENT','PAID','REFUND_REQUESTED')`; // ux_deposits_active_listing (RE.DEPOSIT_SAGA)
 
 /** Chạy một câu SELECT, trả mảng dòng (psql gói kết quả thành JSON để không phải tách cột). */
-function query(ctx, db, sql) {
+export function query(ctx, db, sql) {
   const wrapped = `SELECT coalesce(json_agg(x), '[]'::json) FROM (${sql}) x`;
   try {
     const out = execFileSync(
@@ -58,19 +58,26 @@ function query(ctx, db, sql) {
 const one = (r, key) => (r.error ? { error: r.error } : (r.rows[0]?.[key] ?? null));
 
 /** Lấy ảnh chụp: 6 chỉ số của §2 (+ trạng thái tin đang đo nếu có `listingId`). */
-export function takeSnapshot({ listingId } = {}) {
+/** Container Postgres, superuser và tên 5 DB (từ .env gốc, có mặc định). Dùng chung cho snapshot và E3. */
+export function dbContext() {
   const env = readRootEnv();
-  const ctx = {
-    container: process.env.PG_CONTAINER || 're-postgres',
-    superuser: env.POSTGRES_SUPERUSER || 'postgres',
+  return {
+    ctx: {
+      container: process.env.PG_CONTAINER || 're-postgres',
+      superuser: env.POSTGRES_SUPERUSER || 'postgres',
+    },
+    db: {
+      identity: env.IDENTITY_DB_NAME || 'identity_db',
+      listing: env.LISTING_DB_NAME || 'listing_db',
+      rental: env.RENTAL_DB_NAME || 'rental_db',
+      payment: env.PAYMENT_DB_NAME || 'payment_db',
+      notification: env.NOTIFICATION_DB_NAME || 'notification_db',
+    },
   };
-  const db = {
-    identity: env.IDENTITY_DB_NAME || 'identity_db',
-    listing: env.LISTING_DB_NAME || 'listing_db',
-    rental: env.RENTAL_DB_NAME || 'rental_db',
-    payment: env.PAYMENT_DB_NAME || 'payment_db',
-    notification: env.NOTIFICATION_DB_NAME || 'notification_db',
-  };
+}
+
+export function takeSnapshot({ listingId } = {}) {
+  const { ctx, db } = dbContext();
 
   const conflicts = query(
     ctx,
