@@ -32,6 +32,12 @@ export interface RefreshTokenStore {
    * thu hồi, tự hết hạn theo TTL (tối đa 7 ngày), xem `RE.IDENTITY §2`.
    */
   revokeAllForUser(userId: string): Promise<number>;
+
+  /**
+   * Ném `503 DEPENDENCY_UNAVAILABLE` nếu nơi lưu chưa dùng được. Gọi TRƯỚC khi ghi DB ở thao tác cần thu hồi
+   * phiên ngay sau đó (đổi mật khẩu, RE.IDENTITY §1.16 bước 7), để nơi lưu đã dừng thì chưa đổi gì.
+   */
+  assertReady(): Promise<void>;
 }
 
 /** Token DI để inject `RefreshTokenStore` (interface không inject trực tiếp được). */

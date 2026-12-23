@@ -7,7 +7,9 @@ import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { OutboxService } from '../../messaging/outbox.service';
 import { AuthTokensDto } from '../dto/auth-tokens.dto';
+import { ChangePasswordDto } from '../dto/change-password.dto';
 import { LoginDto } from '../dto/login.dto';
+import { MeDto } from '../dto/me.dto';
 import { RegisterDto } from '../dto/register.dto';
 import { UserDto } from '../dto/user.dto';
 import { VerifyOtpDto } from '../dto/verify-otp.dto';
@@ -15,10 +17,12 @@ import { User } from '../entities/user.entity';
 import {
   accountDeleted,
   accountLocked,
+  currentPasswordIncorrect,
   emailNotVerified,
   emailTaken,
   invalidCredentials,
   invalidRefreshToken,
+  passwordNotSet,
   phoneTaken,
 } from '../errors/identity.errors';
 import { EmailVerificationService } from './email-verification.service';
@@ -179,13 +183,60 @@ export class AuthService {
   }
 
   /** Thông tin người đang đăng nhập (userId lấy từ access token đã xác thực). */
-  async me(userId: string): Promise<UserDto> {
+  async me(userId: string): Promise<MeDto> {
     const user = await this.users.findOneBy({ id: userId });
     if (!user || user.status === 'DELETED') {
       // Token còn hạn nhưng user đã bị xóa (kể cả xóa mềm, v2.9)
       throw new AppException(ErrorCode.AUTH_TOKEN_INVALID, 'Token không hợp lệ', 401);
     }
-    return UserDto.from(user);
+    return MeDto.fromUser(user);
+  }
+
+  /**
+   * Đổi mật khẩu của chính người đăng nhập (route 20, RE.IDENTITY §1.16, C53).
+   *
+   * Thứ tự (gộp từ 12 dòng của bảng §1.16):
+   * 1. Đọc user theo `sub`; không còn / DELETED -> 401, LOCKED / PENDING -> 403.
+   * 2. Tài khoản chỉ Google (chưa có mật khẩu) -> 409, KHÔNG kiểm mật khẩu hiện tại.
+   * 3. Sai mật khẩu hiện tại -> 400 (không phải 401: người gọi đã xác thực bằng JWT).
+   * 4. Băm mật khẩu mới (chậm) TRƯỚC khi kiểm Redis, để kiểm Redis sát lúc ghi nhất.
+   * 5. Kiểm Redis sẵn sàng: dừng thì 503 khi CHƯA đổi gì (v2.11).
+   * 6. UPDATE có điều kiện hash cũ + ACTIVE (khóa lạc quan): 0 dòng -> 409, bên kia đã đổi hoặc vừa khóa/xóa.
+   * 7. Ghi log ngay khi UPDATE thành công (mật khẩu đã đổi, kể cả khi bước 8 lỗi sau đó).
+   * 8. Thu hồi mọi phiên RỒI mới cấp phiên mới, để họ token mới không nằm trong tập bị thu hồi.
+   *
+   * Redis lỗi ở bước 8 thì mật khẩu đã đổi; client xử lý theo §1.16 "Client nhận 503".
+   */
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<AuthTokensDto> {
+    const user = await this.users.findOneBy({ id: userId });
+    if (!user || user.status === 'DELETED') {
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID, 'Token không hợp lệ', 401);
+    }
+    if (user.status === 'LOCKED') throw accountLocked();
+    // Phòng thủ: tài khoản chưa xác minh bình thường không có token (§1.16 dòng 3a)
+    if (user.status === 'PENDING_VERIFICATION') throw emailNotVerified();
+    if (!user.passwordHash) throw passwordNotSet();
+    if (!(await this.passwords.verify(user.passwordHash, dto.currentPassword))) {
+      throw currentPasswordIncorrect();
+    }
+
+    const newHash = await this.passwords.hash(dto.newPassword);
+    await this.refreshTokens.assertReady();
+    const { affected } = await this.users.update(
+      { id: user.id, passwordHash: user.passwordHash, status: 'ACTIVE' },
+      { passwordHash: newHash },
+    );
+    if (!affected) {
+      throw new AppException(
+        ErrorCode.CONFLICT,
+        'Mật khẩu vừa được đổi ở nơi khác, hãy tải lại và thử lại',
+        409,
+      );
+    }
+    this.logger.info({ userId: user.id, action: 'PASSWORD_CHANGED' }, 'Đổi mật khẩu');
+
+    await this.refreshTokens.revokeAllForUser(user.id);
+    return this.issueSession(user);
   }
 
   private async buildTokens(
