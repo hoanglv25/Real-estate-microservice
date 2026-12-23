@@ -225,4 +225,22 @@ describe('RedisRefreshTokenStore với Redis thật', () => {
     // 9 cái còn lại bị coi là dùng lại
     expect(results.filter((r) => r.status === 'reuse')).toHaveLength(9);
   });
+
+  it('assertReady (v2.11): Redis sống thì xong; client chưa kết nối thì 503 DEPENDENCY_UNAVAILABLE, không treo', async () => {
+    await expect(store.assertReady()).resolves.toBeUndefined();
+
+    const dead = new Redis({
+      host: '127.0.0.1',
+      port: 1,
+      lazyConnect: true,
+      retryStrategy: () => null,
+    });
+    dead.on('error', () => undefined);
+    const deadStore = new RedisRefreshTokenStore(dead, TTL, prefix);
+    await expect(deadStore.assertReady()).rejects.toMatchObject({
+      code: 'DEPENDENCY_UNAVAILABLE',
+      status: 503,
+    });
+    dead.disconnect();
+  });
 });

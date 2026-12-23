@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type Redis from 'ioredis';
+import { assertRedisReady } from './redis-ready';
 import type { RefreshTokenStore, RotateResult } from './refresh-token.store';
 
 /** SHA-256 dạng hex. Token ngẫu nhiên 256 bit nên không cần hash chậm như mật khẩu. */
@@ -133,5 +134,10 @@ export class RedisRefreshTokenStore implements RefreshTokenStore {
       this.ttlSeconds,
       `${this.prefix}revoked:`,
     );
+  }
+
+  /** Redis chưa `ready` hoặc PING lỗi -> 503 (cùng cách `RedisOtpStore`, RE.IDENTITY v2.11). */
+  assertReady(): Promise<void> {
+    return assertRedisReady(this.redis);
   }
 }
