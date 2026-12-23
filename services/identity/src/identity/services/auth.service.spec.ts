@@ -43,6 +43,9 @@ class FakeStore implements RefreshTokenStore {
     families.forEach((f) => this.revoked.add(f));
     return families.size;
   }
+
+  /** Mặc định Redis sống; test Redis dừng thì thay bằng jest.spyOn(...).mockRejectedValue. */
+  async assertReady(): Promise<void> {}
 }
 
 const USER = {
@@ -56,12 +59,13 @@ const USER = {
   createdAt: new Date('2026-11-06T10:00:00.000Z'),
 } as User;
 
-function setup(opts: { user?: User | null; verify?: boolean } = {}) {
+function setup(opts: { user?: User | null; verify?: boolean; affected?: number } = {}) {
   const store = new FakeStore();
   let counter = 0;
   const users = {
     findOne: jest.fn().mockResolvedValue(opts.user === undefined ? USER : opts.user),
     findOneBy: jest.fn().mockResolvedValue(opts.user === undefined ? USER : opts.user),
+    update: jest.fn().mockResolvedValue({ affected: opts.affected ?? 1 }),
   };
   const manager = {
     save: jest.fn(async (_entity: unknown, data: Record<string, unknown>) => ({
@@ -408,6 +412,18 @@ describe('AuthService.me', () => {
     const { service } = setup({ user: null });
     expect(await codeOf(service.me(USER.id))).toBe('AUTH_TOKEN_INVALID');
   });
+
+  it('test 44 (v2.10): tài khoản có mật khẩu -> hasPassword: true; chỉ trả boolean, không trả hash', async () => {
+    const { service } = setup();
+    const me = await service.me(USER.id);
+    expect(me.hasPassword).toBe(true);
+    expect(JSON.stringify(me)).not.toContain(USER.passwordHash!);
+  });
+
+  it('test 44 (v2.10): tài khoản chỉ đăng nhập Google (passwordHash null) -> hasPassword: false', async () => {
+    const { service } = setup({ user: { ...USER, passwordHash: null } as User });
+    expect((await service.me(USER.id)).hasPassword).toBe(false);
+  });
 });
 
 describe('Tài khoản DELETED (v2.9, C49; test 33–34)', () => {
@@ -445,3 +461,135 @@ describe('Tài khoản DELETED (v2.9, C49; test 33–34)', () => {
     expect(await codeOf(service.me(USER.id))).toBe('AUTH_TOKEN_INVALID');
   });
 });
+
+describe('AuthService.changePassword (route 20, v2.10–v2.11, C53; test 40–43)', () => {
+  const dto = { currentPassword: 'Mat-khau-cu-1', newPassword: 'Mat-khau-moi-1' };
+  const unavailable = () =>
+    Object.assign(new Error('redis down'), { code: 'DEPENDENCY_UNAVAILABLE' });
+
+  /** Không có lời gọi nào làm đổi dữ liệu hay phiên. */
+  function expectNothingChanged(x: ReturnType<typeof setup>, revoke: jest.SpyInstance) {
+    expect(x.users.update).not.toHaveBeenCalled();
+    expect(revoke).not.toHaveBeenCalled();
+    expect(x.store.tokens.size).toBe(0);
+  }
+
+  it('test 40: hợp lệ -> assertReady, UPDATE có điều kiện hash cũ + ACTIVE, thu hồi TRƯỚC khi cấp phiên mới; trả cặp token', async () => {
+    const x = setup();
+    const ready = jest.spyOn(x.store, 'assertReady');
+    const revoke = jest.spyOn(x.store, 'revokeAllForUser');
+    const create = jest.spyOn(x.store, 'create');
+
+    const tokens = await x.service.changePassword(USER.id, dto);
+
+    expect(tokens).toEqual({
+      accessToken: 'access-jwt',
+      refreshToken: 'refresh-1',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    expect(x.passwords.verify).toHaveBeenCalledWith(USER.passwordHash, dto.currentPassword);
+    expect(x.passwords.hash).toHaveBeenCalledWith(dto.newPassword);
+    expect(x.users.update).toHaveBeenCalledWith(
+      { id: USER.id, passwordHash: USER.passwordHash, status: 'ACTIVE' },
+      { passwordHash: 'hash-moi' },
+    );
+    expect(revoke).toHaveBeenCalledWith(USER.id);
+    // Thứ tự: kiểm Redis -> ghi -> thu hồi -> cấp phiên (phiên mới không bị thu hồi)
+    const order = [ready, x.users.update, revoke, create].map((m) => m.mock.invocationCallOrder[0]);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(x.store.revoked.size).toBe(0); // họ mới (refresh-1) còn dùng được
+    expect(x.logger.info).toHaveBeenCalledWith(
+      { userId: USER.id, action: 'PASSWORD_CHANGED' },
+      expect.any(String),
+    );
+    expect(JSON.stringify(x.logger.info.mock.calls)).not.toContain(dto.newPassword);
+  });
+
+  it('test 40: phiên cũ của người dùng bị thu hồi', async () => {
+    const x = setup();
+    await x.store.create('refresh-cu', USER.id, 'ho-cu');
+    await x.service.changePassword(USER.id, dto);
+    expect(x.store.revoked.has('ho-cu')).toBe(true);
+  });
+
+  it.each([
+    ['không còn user', null, 'AUTH_TOKEN_INVALID'],
+    ['DELETED', { ...USER, status: 'DELETED' }, 'AUTH_TOKEN_INVALID'],
+    ['LOCKED', { ...USER, status: 'LOCKED' }, IdentityError.ACCOUNT_LOCKED],
+    [
+      'PENDING_VERIFICATION',
+      { ...USER, status: 'PENDING_VERIFICATION' },
+      IdentityError.EMAIL_NOT_VERIFIED,
+    ],
+  ])('test 41: %s -> %s; không đổi gì', async (_name, user, code) => {
+    const x = setup({ user: user as User | null });
+    const revoke = jest.spyOn(x.store, 'revokeAllForUser');
+    expect(await codeOf(x.service.changePassword(USER.id, dto))).toBe(code);
+    expect(x.passwords.verify).not.toHaveBeenCalled();
+    expectNothingChanged(x, revoke);
+  });
+
+  it('test 41: tài khoản chỉ Google (passwordHash null) -> 409 IDENTITY_PASSWORD_NOT_SET, KHÔNG gọi verify', async () => {
+    const x = setup({ user: { ...USER, passwordHash: null } as User });
+    const revoke = jest.spyOn(x.store, 'revokeAllForUser');
+    const err = await x.service.changePassword(USER.id, dto).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: IdentityError.PASSWORD_NOT_SET, status: 409 });
+    expect(x.passwords.verify).not.toHaveBeenCalled();
+    expectNothingChanged(x, revoke);
+  });
+
+  it('test 41: sai mật khẩu hiện tại -> 400 IDENTITY_CURRENT_PASSWORD_INCORRECT (không phải 401), không băm mật khẩu mới', async () => {
+    const x = setup({ verify: false });
+    const revoke = jest.spyOn(x.store, 'revokeAllForUser');
+    const err = await x.service.changePassword(USER.id, dto).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: IdentityError.CURRENT_PASSWORD_INCORRECT, status: 400 });
+    expect(x.passwords.hash).not.toHaveBeenCalled();
+    expectNothingChanged(x, revoke);
+  });
+
+  it('test 42: UPDATE sửa 0 dòng (đổi đồng thời, vừa bị khóa) -> 409 CONFLICT; không thu hồi, không cấp phiên', async () => {
+    const x = setup({ affected: 0 });
+    const revoke = jest.spyOn(x.store, 'revokeAllForUser');
+    const err = await x.service.changePassword(USER.id, dto).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'CONFLICT', status: 409 });
+    expect(revoke).not.toHaveBeenCalled();
+    expect(x.store.tokens.size).toBe(0);
+    expect(passwordChangedLogs(x)).toHaveLength(0); // chưa đổi gì thì không log đã đổi
+  });
+
+  it('test 43: Redis không sẵn sàng ở assertReady -> 503, KHÔNG UPDATE (chưa đổi gì)', async () => {
+    const x = setup();
+    jest.spyOn(x.store, 'assertReady').mockRejectedValue(unavailable());
+    const revoke = jest.spyOn(x.store, 'revokeAllForUser');
+    expect(await codeOf(x.service.changePassword(USER.id, dto))).toBe('DEPENDENCY_UNAVAILABLE');
+    expectNothingChanged(x, revoke);
+  });
+
+  it('test 43: Redis lỗi lúc thu hồi -> lỗi ném ra, UPDATE đã chạy, KHÔNG cấp phiên mới', async () => {
+    const x = setup();
+    jest.spyOn(x.store, 'revokeAllForUser').mockRejectedValue(unavailable());
+    expect(await codeOf(x.service.changePassword(USER.id, dto))).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(x.users.update).toHaveBeenCalledTimes(1);
+    expect(x.store.tokens.size).toBe(0);
+    // Mật khẩu đã đổi dù trả 503: phải còn dấu vết trong log
+    expect(passwordChangedLogs(x)).toHaveLength(1);
+  });
+
+  it('test 43: Redis lỗi lúc cấp phiên -> lỗi ném ra; UPDATE và thu hồi đã chạy', async () => {
+    const x = setup();
+    const revoke = jest.spyOn(x.store, 'revokeAllForUser');
+    jest.spyOn(x.store, 'create').mockRejectedValue(unavailable());
+    expect(await codeOf(x.service.changePassword(USER.id, dto))).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(x.users.update).toHaveBeenCalledTimes(1);
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(passwordChangedLogs(x)).toHaveLength(1);
+  });
+});
+
+/** Các lời `logger.info` báo đã đổi mật khẩu (`action: 'PASSWORD_CHANGED'`). */
+function passwordChangedLogs(x: { logger: { info: jest.Mock } }): unknown[][] {
+  return x.logger.info.mock.calls.filter(
+    ([obj]) => (obj as { action?: string } | undefined)?.action === 'PASSWORD_CHANGED',
+  );
+}

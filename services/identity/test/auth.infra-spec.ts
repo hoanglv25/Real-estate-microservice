@@ -259,7 +259,9 @@ describe('Luồng xác thực với hạ tầng thật', () => {
         .set('Authorization', `Bearer ${res.body.data.accessToken}`);
       expect(me.status).toBe(200);
       expect(me.body.data).toMatchObject({ id: user.id, email: body.email, role: 'LANDLORD' });
-      expect(JSON.stringify(me.body)).not.toMatch(/password|argon2/i);
+      expect(me.body.data.hasPassword).toBe(true);
+      // v2.10: khóa `hasPassword` là cờ boolean hợp lệ; chặn mọi khóa password / passwordHash / password_hash và giá trị băm
+      expect(JSON.stringify(me.body)).not.toMatch(/"password(_?hash)?"|argon2/i);
     });
 
     it('sai mật khẩu và email không tồn tại trả Y HỆT nhau (không lộ email nào đã đăng ký)', async () => {

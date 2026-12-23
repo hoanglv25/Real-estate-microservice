@@ -117,6 +117,24 @@ describe('Log JSON và correlation ID', () => {
     }
   });
 
+  it('ẩn currentPassword, newPassword (đổi mật khẩu, RE.IDENTITY v2.11) ở độ sâu 0 tới 3', () => {
+    PinoLogger.root.info(
+      {
+        currentPassword: 'cur-lv0',
+        newPassword: 'new-lv0',
+        body: { currentPassword: 'cur-lv1' },
+        req: { body: { currentPassword: 'cur-lv2' } },
+        a: { b: { c: { currentPassword: 'cur-lv3' } } },
+      },
+      'redact-change-password',
+    );
+    const line = t.logs.find((l) => l.includes('redact-change-password')) ?? '';
+    expect(line).toContain('[REDACTED]');
+    for (const secret of ['cur-lv0', 'new-lv0', 'cur-lv1', 'cur-lv2', 'cur-lv3']) {
+      expect(line).not.toContain(secret);
+    }
+  });
+
   it('log lỗi của axios KHÔNG làm lộ header Authorization/body trong config', async () => {
     let err: unknown;
     try {
