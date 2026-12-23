@@ -22,6 +22,8 @@ export const IdentityError = {
   LAST_ADMIN: 'IDENTITY_LAST_ADMIN', // 409 (v2.9)
   SUPER_ADMIN_REQUIRED: 'IDENTITY_SUPER_ADMIN_REQUIRED', // 403
   CANNOT_DEMOTE_SELF: 'IDENTITY_CANNOT_DEMOTE_SELF', // 409
+  PASSWORD_NOT_SET: 'IDENTITY_PASSWORD_NOT_SET', // 409 (v2.10, C53)
+  CURRENT_PASSWORD_INCORRECT: 'IDENTITY_CURRENT_PASSWORD_INCORRECT', // 400 (v2.10, C53)
 } as const;
 
 export const bankAccountNotFound = (): AppException =>
@@ -118,3 +120,15 @@ export const cannotDemoteSelf = (): AppException =>
     'Không thể tự thu hồi quyền Super Admin của chính mình',
     409,
   );
+
+/** v2.10 (C53): tài khoản chỉ đăng nhập Google chưa có mật khẩu; đặt qua quên mật khẩu (route 12–13). */
+export const passwordNotSet = (): AppException =>
+  new AppException(
+    IdentityError.PASSWORD_NOT_SET,
+    'Tài khoản chưa có mật khẩu, hãy đặt mật khẩu qua email',
+    409,
+  );
+
+/** v2.10 (C53): 400 chứ không phải 401, để client không tưởng access token hết hạn rồi tự đăng xuất. */
+export const currentPasswordIncorrect = (): AppException =>
+  new AppException(IdentityError.CURRENT_PASSWORD_INCORRECT, 'Mật khẩu hiện tại không đúng', 400);

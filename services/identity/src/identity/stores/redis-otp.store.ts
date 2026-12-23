@@ -1,7 +1,6 @@
 import type Redis from 'ioredis';
-import { AppException } from '../../common/errors/app.exception';
-import { ErrorCode } from '../../common/errors/error-codes';
 import type { OtpAttempt, OtpStore } from './otp.store';
+import { assertRedisReady } from './redis-ready';
 import { hashToken } from './redis-refresh-token.store';
 
 /**
@@ -48,23 +47,8 @@ export class RedisOtpStore implements OtpStore {
     return `${this.prefix}otp-cooldown:${hashToken(email.trim().toLowerCase())}`;
   }
 
-  async assertReady(): Promise<void> {
-    // Client chưa `ready` (đang kết nối lại) thì lệnh nằm trong hàng đợi chờ rất lâu: báo 503 ngay
-    let ok = this.redis.status === 'ready';
-    if (ok) {
-      try {
-        ok = (await this.redis.ping()) === 'PONG';
-      } catch {
-        ok = false;
-      }
-    }
-    if (!ok) {
-      throw new AppException(
-        ErrorCode.DEPENDENCY_UNAVAILABLE,
-        'Hệ thống phụ thuộc tạm thời không khả dụng, vui lòng thử lại sau',
-        503,
-      );
-    }
+  assertReady(): Promise<void> {
+    return assertRedisReady(this.redis);
   }
 
   async save(

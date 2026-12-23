@@ -21,6 +21,7 @@ import { AuthTokensDto } from '../dto/auth-tokens.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RefreshTokenDto } from '../dto/refresh.dto';
 import { RegisterDto } from '../dto/register.dto';
+import { MeDto } from '../dto/me.dto';
 import { UserDto } from '../dto/user.dto';
 import { EmailOnlyDto } from '../dto/email-only.dto';
 import { VerifyOtpDto } from '../dto/verify-otp.dto';
@@ -166,10 +167,12 @@ export class AuthController {
 
   @Get('me')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Thông tin người đang đăng nhập' })
-  @ApiEnvelope(UserDto)
+  @ApiOperation({
+    summary: 'Thông tin người đang đăng nhập; hasPassword cho biết hiện "Đổi" hay "Đặt" mật khẩu',
+  })
+  @ApiEnvelope(MeDto)
   @ApiUnauthorizedResponse({ type: ErrorResponseDto })
-  me(@CurrentUser('sub') userId: string): Promise<UserDto> {
+  me(@CurrentUser('sub') userId: string): Promise<MeDto> {
     return this.auth.me(userId);
   }
 }
