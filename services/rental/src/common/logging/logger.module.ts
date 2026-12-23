@@ -30,6 +30,7 @@ const SENSITIVE_KEYS = [
   'Cookie',
   'password',
   'newPassword',
+  'currentPassword',
   'token',
   'accessToken',
   'refreshToken',
