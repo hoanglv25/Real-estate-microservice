@@ -54,7 +54,12 @@ export class GoogleLibraryVerifier implements GoogleIdTokenVerifier {
   async verify(idToken: string): Promise<GoogleIdentity> {
     let payload;
     try {
-      const ticket = await this.client.verifyIdToken({ idToken, audience: this.clientId });
+      // GOOGLE_CLIENT_ID có thể chứa nhiều ID cách nhau dấu phẩy (web và app dùng project khác nhau)
+      const audience = this.clientId
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean);
+      const ticket = await this.client.verifyIdToken({ idToken, audience });
       payload = ticket.getPayload();
     } catch (err) {
       if (isUpstreamFailure(err)) {
