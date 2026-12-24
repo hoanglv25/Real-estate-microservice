@@ -26,9 +26,10 @@ describe('GoogleLibraryVerifier', () => {
 
   it('GOOGLE_CLIENT_ID nhiều ID cách nhau dấu phẩy -> audience là danh sách các ID', async () => {
     const client = clientReturning({ sub: 's', email: 'a@b.com', email_verified: true });
-    await new GoogleLibraryVerifier(` ${CLIENT_ID} , app-id.apps.googleusercontent.com,`, client as never).verify(
-      'the-token',
-    );
+    await new GoogleLibraryVerifier(
+      ` ${CLIENT_ID} , app-id.apps.googleusercontent.com,`,
+      client as never,
+    ).verify('the-token');
     expect(client.verifyIdToken).toHaveBeenCalledWith({
       idToken: 'the-token',
       audience: [CLIENT_ID, 'app-id.apps.googleusercontent.com'],
